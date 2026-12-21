@@ -1,0 +1,19 @@
+# 密钥与本地配置（绝不提交）
+.qnai_key
+.suno_key
+.env
+.env.*
+
+# 运行时数据（首次运行会自动生成）
+emotion_db.json
+emotion_db.json.tmp
+analyze_cache.json
+
+# Python
+__pycache__/
+*.pyc
+
+# 系统与日志
+*.log
+.DS_Store
+Thumbs.db

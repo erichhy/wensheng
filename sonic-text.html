@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文声 · 读文生乐</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171b23; --panel2:#1e2330; --line:#2a3140;
+    --txt:#e6e9ef; --dim:#8b93a7; --pos:#57d6a4; --neg:#6f8ff7; --hot:#ff9f5a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:.5px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:minmax(320px,1fr) minmax(340px,1.1fr);gap:16px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  textarea{width:100%;height:270px;resize:vertical;background:var(--panel2);color:var(--txt);
+    border:1px solid var(--line);border-radius:8px;padding:11px;font:14px/1.8 inherit;outline:none}
+  textarea:focus{border-color:#3d4a66}
+  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:11px}
+  button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;
+    padding:8px 15px;font:inherit;cursor:pointer;transition:.15s}
+  button:hover{border-color:#45536e;background:#232a38}
+  button:disabled{opacity:.38;cursor:default}
+  button.primary:disabled{background:#3a4558;border-color:#3a4558;color:#a7b2c4;opacity:1;animation:busypulse 1.4s ease-in-out infinite}
+  #outSuno:disabled{animation:none;opacity:.55}
+  @keyframes busypulse{0%,100%{opacity:.62}50%{opacity:.92}}
+  button.primary{background:#2f6df0;border-color:#2f6df0;color:#fff;font-weight:600}
+  button.primary:hover{background:#3b7bff}
+  .hint{color:var(--dim);font-size:12px}
+  canvas{width:100%;height:230px;display:block;border-radius:8px;background:#12161e}
+  .meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--dim)}
+  .meta b{color:var(--txt);font-weight:600}
+  .segs{margin-top:12px;max-height:172px;overflow:auto;display:flex;flex-direction:column;gap:5px;padding-right:4px}
+  .seg{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;padding:6px 9px;border-radius:7px;background:var(--panel2);
+    border-left:3px solid transparent;font-size:12.5px;cursor:pointer}
+  .seg:hover{background:#242b3a}
+  .seg.on{background:#212c40;border-left-color:#2f6df0}
+  .seg .n{color:var(--dim);min-width:26px}
+  .seg .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfd5e2}
+  .seg .p{color:var(--dim);font-variant-numeric:tabular-nums}
+  .seg .m{flex-basis:100%;padding-left:35px;color:#7f8ba5;font-size:11.5px;line-height:1.5;white-space:normal;word-break:break-word}
+  .desc{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+  .desc textarea{height:120px;font-size:12px;line-height:1.65;color:#b9c2d6}
+  .desc .seg-p{display:flex;gap:8px;align-items:baseline;font-size:12px;color:#9aa6bf;margin-top:7px}
+  .desc .seg-p b{color:var(--dim);font-weight:400;min-width:22px}
+  .tag{font-size:11px;padding:1px 7px;border-radius:20px;background:#232b3c;color:#9fb0d0}
+  .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:14px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2f6df0,#57d6a4);transition:width .1s}
+  .grow{margin-top:16px}
+  .grow input[type=number]{width:66px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit}
+  .grow .log{max-height:160px;overflow:auto;margin-top:9px;font-size:12px;color:#93a0ba;line-height:1.7;white-space:pre-wrap}
+  .grow .lex{margin-top:9px;line-height:2}
+  .grow .lex span{display:inline-block;padding:1px 8px;margin:0 5px 5px 0;border-radius:20px;background:#232b3c;color:#9fb0d0;font-size:12px}
+  .grow .bk{display:inline-block;padding:1px 8px;margin:0 5px 5px 0;border-radius:20px;background:#1d2637;color:#93a4c2;font-size:12px}
+  .grow .bk b{color:#dfe8f6}
+  .grow .bk.zero{background:#2b2230;color:#b98b9b}
+  .read{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+  .read .ask{flex:1;min-width:200px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;outline:none}
+  .read .rd{margin-top:8px;font-size:12.5px;color:#b9c2d6;line-height:1.7}
+  .read .rd .lbl{color:var(--dim);font-size:11.5px;margin-right:6px}
+  .read .em{display:inline-block;padding:1px 8px;margin:0 5px 0 0;border-radius:20px;background:#1d2a3f;color:#a8c4ff;font-size:12px}
+  #askOut{margin-top:9px;font-size:13px;color:#c7d0e0;line-height:1.7;white-space:pre-wrap}
+  .read .qa{margin-bottom:9px;padding-left:9px;border-left:2px solid #2f3a50}
+  .read .qa .q{color:#9fb4d6}
+  .hist-btn{background:none;border:none;padding:0;margin:0 10px 3px 0;color:#8fb4ff;cursor:pointer;font:12px inherit;text-decoration:underline dotted}
+  .hist-btn:hover{color:#b8d0ff;background:none;border-color:transparent}
+  .hero{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:16px}
+  .hero h1{margin-bottom:6px}
+  .hero .ver{color:var(--dim);font-size:13px;font-weight:400}
+  .hero .sub{margin-bottom:9px;max-width:720px}
+  .badges{display:flex;gap:7px;flex-wrap:wrap}
+  .badges span{font-size:11.5px;padding:2px 9px;border-radius:20px;background:#1b2434;border:1px solid #273349;color:#9fb4d6}
+  .hero-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .chip{padding:5px 11px;font-size:12px;border-radius:20px}
+  body.demo-mode #grow{display:none}
+  body.demo-mode #hist{display:none!important}
+  body.demo-mode #keyBtn, body.demo-mode #make, body.demo-mode #privacyLine, body.demo-mode #kbdHint{display:none!important}
+  body.demo-mode.own-key-demo #keyBtn{display:inline-block!important}
+  body.demo-mode #demoToggle{background:#2a3750;border-color:#3d4a66;color:#dfe6f5}
+  .demo-guide{display:none;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px;padding:10px 14px;border:1px solid #2c3852;border-radius:10px;background:linear-gradient(90deg,#162033,#141b28)}
+  body.demo-mode .demo-guide{display:flex}
+  .demo-guide .dt{font-size:12px;color:#8fb4ff;font-weight:600;letter-spacing:.5px}
+  .demo-guide .ds{font-size:12.5px;color:#c3cde0;display:inline-flex;align-items:center;gap:5px}
+  .demo-guide .ds b{display:inline-flex;width:18px;height:18px;border-radius:50%;background:#2f4a7a;color:#dce8ff;font-size:11px;align-items:center;justify-content:center}
+  body.demo-mode .chip{border-color:#3d5a8c;color:#cfe0ff;background:#1a2942}
+  @keyframes playglow{0%,100%{box-shadow:0 0 0 0 rgba(143,180,255,.55)}50%{box-shadow:0 0 0 8px rgba(143,180,255,0)}}
+  #play.demo-glow{animation:playglow 1.2s ease-out 3;border-color:#6f9bff}
+  .modal-mask{position:fixed;inset:0;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
+  .modal{width:min(620px,100%);padding:18px;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+  .fld{display:block;font-size:12.5px;color:#a9b4c9;margin-bottom:11px}
+  .fld input{display:block;width:100%;margin-top:5px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;padding:8px 10px;font:13px inherit;outline:none}
+  .fld input:focus{border-color:#3d4a66}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:620px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>文声 <span class="ver">· 读一篇文章，生成一段跟着它情绪走的音乐</span></h1>
+      <div class="sub">读懂表层与潜台词，画出情绪曲线，在浏览器里实时合成可听的配乐，还能追问、导出解读报告。</div>
+      <div class="badges"><span>多层文本解读</span><span>情绪曲线可视化</span><span>浏览器实时合成</span><span>可追问 · 可导出</span></div>
+    </div>
+    <div class="hero-act">
+      <button class="primary" id="keyBtn">API Key 设置</button>
+      <button id="demoToggle" title="对外演示：隐藏 Key 设置、技术面板与本地词典入口，三个示例变成一键 AI 演示">演示模式</button>
+    </div>
+  </div>
+  <div class="sub" id="privacyLine" style="margin-bottom:14px">本地词典模式完全离线；AI 模式只把正文发给你配置的大模型做分析，不存储、不留痕。API Key 只保存在你自己的浏览器里。</div>
+  <div class="demo-guide" id="demoGuide">
+    <span class="dt">演示流程</span>
+    <span class="ds"><b>1</b> 点一篇示例，或贴一篇文章</span>
+    <span class="ds"><b>2</b> 点「AI 深度分析并生成」</span>
+    <span class="ds"><b>3</b> 看情绪曲线、点 ▶ 播放音乐</span>
+    <span class="ds"><b>4</b> 追问 / 导出报告 / 用 Suno 生成成品 mp3</span>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <textarea id="text" placeholder="把文章粘贴到这里（中文效果最好，建议 150 字以上）"></textarea>
+      <div class="row">
+        <button class="primary" id="ai" disabled>AI 深度分析并生成</button>
+        <button id="make">本地词典分析</button>
+        <span class="hint" style="margin-left:2px">示例：</span>
+        <button class="chip" data-s="0">温情 · 病房</button>
+        <button class="chip" data-s="1">悬疑 · 夜宅</button>
+        <button class="chip" data-s="2">武侠 · 客栈</button>
+        <span class="hint" id="kbdHint">Ctrl+Enter = 本地分析</span>
+      </div>
+      <div class="hint" id="hist" style="margin-top:9px;display:none"></div>
+      <div class="hint" id="mode" style="margin-top:10px">正在检测本地服务…</div>
+      <div class="hint" style="margin-top:6px">音乐由情绪曲线实时合成：偏亮用大调五声，偏暗转小调五声；越激烈速度越快、音越密；并按描述词里的乐器与速度切换钢琴 / 吉他 / 弦乐 / 律动电子 / 民乐五套音色模板。</div>
+    </div>
+    <div class="card">
+      <canvas id="cv"></canvas>
+      <div class="meta" id="meta"></div>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="row">
+        <button id="play" disabled>▶ 播放音乐</button>
+        <button id="stop" disabled>停止</button>
+        <button id="rec" disabled>⬇ 导出音乐文件</button>
+        <label class="hint" title="关掉可只听主导旋律；开着会叠一层明暗相反的低音铺底，听出「笑着哭」的对位张力" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none"><input type="checkbox" id="counterOn" checked style="margin:0">对位声部</label>
+        <span class="hint" id="status">等待生成</span>
+      </div>
+      <div class="row" id="outRow">
+        <span class="hint">产物：</span>
+        <button id="outReport" disabled style="padding:4px 10px;font-size:12px">导出解读报告</button>
+        <button id="outDesc" disabled style="padding:4px 10px;font-size:12px">导出描述词 JSON</button>
+        <button id="outCopy" disabled style="padding:4px 10px;font-size:12px">复制全部描述词</button>
+        <button class="primary" id="outSuno" disabled title="完成 AI 深度分析后可用（本地词典模式没有整首提示词）" style="padding:4px 10px;font-size:12px">用 Suno 生成成品 mp3（约 ¥0.6/次）</button>
+        <span class="hint" id="outSunoHint"></span>
+      </div>
+      <div class="hint" id="dlOut" style="margin-top:6px"></div>
+      <div class="segs" id="segs"></div>
+      <div class="read" id="read" style="display:none">
+        <div class="hint" id="arcLine"></div>
+        <button id="reportBtn" style="padding:3px 10px;font-size:12px;margin:5px 0 2px">导出解读报告</button>
+        <div id="readDetail"></div>
+        <div class="row" style="margin-top:9px">
+          <input class="ask" id="askInput" placeholder="追问：点选上面某段，或直接问整篇；可连续追问（如「这段的反讽怎么理解」「那结尾为什么这么写」）">
+          <button id="askBtn">追问</button>
+        </div>
+        <div id="askOut"></div>
+      </div>
+      <div class="desc" id="desc" style="display:none">
+        <div class="row" style="margin-top:0;justify-content:space-between">
+          <span class="hint">音乐描述词 · 整首总提示（可直接粘贴给 Suno / MusicGen 等音乐模型）</span>
+          <span style="display:flex;gap:8px">
+            <button id="copyPrompt" style="padding:4px 11px;font-size:12px">复制总提示</button>
+            <button id="copyAll" style="padding:4px 11px;font-size:12px">复制全部</button>
+            <button id="saveDesc" style="padding:4px 11px;font-size:12px">导出 JSON</button>
+          </span>
+        </div>
+        <textarea id="promptText" readonly></textarea>
+        <div id="segDescs"></div>
+        <div class="row" id="sunoRow" style="margin-top:12px;display:none">
+          <button class="primary" id="sunoBtn">用 Suno 生成成品（约 ¥0.6/次）</button>
+          <span class="hint" id="sunoStatus">纯音乐 · 发起前会先确认余额，通常返回两首</span>
+        </div>
+        <div id="sunoOut"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card grow" id="grow">
+    <div class="row" style="margin-top:0;justify-content:space-between">
+      <span class="hint">自我成长 · 情绪识别数据库：采集网易云热评 → 先盲评热评、再看歌单标签/类别写配乐词 → 两侧对照 → 一致的样本入库，之后 AI 分析和本地词典都会用它</span>
+      <span style="display:flex;gap:8px;align-items:center">
+        <span class="hint">本轮上限</span>
+        <input type="number" id="growN" value="24" min="5" max="150">
+        <button id="growBtn" disabled>开始一轮成长</button>
+      </span>
+    </div>
+    <div class="hint" id="dbStats" style="margin-top:9px">正在读取情绪数据库…</div>
+    <div class="lex" id="dbCov"></div>
+    <div class="lex" id="dbLex"></div>
+    <div class="log" id="growLog" style="display:none"></div>
+  </div>
+</div>
+<div class="modal-mask" id="keyModal" style="display:none">
+  <div class="modal card">
+    <div class="row" style="margin-top:0;justify-content:space-between">
+      <b id="keyTitle">API Key 设置</b>
+      <button id="keyClose" style="padding:3px 10px">关闭</button>
+    </div>
+    <div class="hint" id="keyIntro" style="margin:8px 0 12px">填入你自己的大模型 API Key 即可开始 AI 深度分析。任何 OpenAI 兼容接口都可以；Key 只保存在当前浏览器（localStorage），随请求发给本机服务，不写入项目文件、不上传第三方。</div>
+    <label class="fld">大模型 API Key（必填）
+      <input id="keyLlm" type="password" placeholder="sk-..." autocomplete="off">
+    </label>
+    <div class="grid2">
+      <label class="fld">接口地址 Base URL（选填，留空用默认中转）
+        <input id="keyBase" type="text" placeholder="https://api.qnaigc.com/bypass/openai/v1" autocomplete="off">
+      </label>
+      <label class="fld">模型名（选填，留空用默认模型）
+        <input id="keyModel" type="text" placeholder="deepseek/deepseek-v4-flash" autocomplete="off">
+      </label>
+    </div>
+    <label class="fld">Suno API Key（选填，用于生成成品音频，约 ¥0.6/次）
+      <input id="keySuno" type="password" placeholder="sk-..." autocomplete="off">
+    </label>
+    <div class="row">
+      <button class="primary" id="keySave">保存并测试连接</button>
+      <button id="keyClear">清除已存 Key</button>
+      <span class="hint" id="keyMsg"></span>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============ 0. 页面内 API Key 设置（只存本机浏览器，随请求发往本机服务） ============ */
+const KEY_CFG = 'sonic_api_cfg_v1';
+function loadCfg(){
+  try{ const o = JSON.parse(localStorage.getItem(KEY_CFG) || '{}'); return (o && typeof o === 'object') ? o : {}; }
+  catch(e){ return {}; }
+}
+function saveCfg(o){ try{ localStorage.setItem(KEY_CFG, JSON.stringify(o || {})); }catch(e){} }
+var OWN_KEY_DEMO = false;
+/* 支持用链接直接带入 Key：.../#key=sk-xxx&base=...&model=...&suno=...
+   也支持 #demo=1：进入「自带 Key 演示版」，页面不内置任何 Key，必须由使用者填入自己的 Key
+   放在 # 后面不会随 HTTP 请求发给服务器；读取后立刻从地址栏抹掉，只留在本机浏览器 */
+(function absorbUrlKey(){
+  try{
+    const raw = (location.hash || '').replace(/^#/, '') || (location.search || '').replace(/^\?/, '');
+    if(!raw) return;
+    const p = new URLSearchParams(raw);
+    const demo = (p.get('demo') || '').trim();
+    if(demo === '1' || demo === 'ownkey'){
+      OWN_KEY_DEMO = true;
+      try{ sessionStorage.setItem('sonic_own_key_demo', '1'); }catch(e){}
+    }
+    const key = (p.get('key') || p.get('llmKey') || '').trim();
+    const base = (p.get('base') || '').trim();
+    const model = (p.get('model') || '').trim();
+    const suno = (p.get('suno') || p.get('sunoKey') || '').trim();
+    if(key || base || model || suno){
+      const c = loadCfg();
+      if(key) c.llmKey = key;
+      if(base) c.base = base;
+      if(model) c.model = model;
+      if(suno) c.sunoKey = suno;
+      saveCfg(c);
+    }
+    if(OWN_KEY_DEMO || key || base || model || suno) history.replaceState(null, '', location.pathname);
+  }catch(e){}
+})();
+if(!OWN_KEY_DEMO){
+  try{ OWN_KEY_DEMO = sessionStorage.getItem('sonic_own_key_demo') === '1'; }catch(e){}
+}
+function apiHeaders(extra){
+  const c = loadCfg(), h = Object.assign({}, extra || {});
+  if(c.llmKey) h['X-LLM-Key'] = c.llmKey;
+  if(c.base) h['X-LLM-Base'] = c.base;
+  if(c.model) h['X-LLM-Model'] = c.model;
+  if(c.sunoKey) h['X-Suno-Key'] = c.sunoKey;
+  if(OWN_KEY_DEMO) h['X-Own-Key'] = '1';
+  return h;
+}
+/* ============ 1. 分词与情绪打分 ============ */
+const POS = {爱:2,喜欢:2,温暖:2,希望:2,阳光:2,快乐:2.5,幸福:2.5,美好:2,安宁:1.5,春风:1.5,感动:2,感谢:1.5,
+  勇敢:1.5,重逢:2,团圆:2,成功:2,胜利:2.5,自由:2,新生:2,晴朗:2,笑声:2,拥抱:2,明亮:2,甜:1.5,欢喜:2,微笑:1.5,花开:1.5,清晨:1.2,热:1};
+const NEG = {死:2.5,黑暗:2.5,冷:1.5,痛:2,悲伤:2.5,孤独:2.5,绝望:3,恨:2.5,恐惧:2.5,荒凉:2,失去:2,别离:1.5,
+  寒:1.5,废墟:2.5,沉默:1,沉重:1.5,病:1.5,伤:1.5,泪:1.5,哭:2,坟:2.5,枯:1.5,尽头:1.5,灰:1.2,空荡:1.8,夜里:1,旧:1,远行:0.8};
+const HIGH = {愤怒:3,嘶吼:3,尖叫:3,狂奔:2.5,冲击:2.5,火焰:2,激烈:2.5,风暴:2.5,呐喊:2.5,爆:2.5,炸:2.5,
+  撞:2,撕:2,吼:2.5,奔跑:2,战:2,冲:1.5,奔跑:2,炸裂:2.5,撕裂:2.5,奔跑:2};
+const CALM = {静:1.5,慢慢:1.5,缓缓:1.5,寂静:2,安睡:2,细语:1.5,呼吸:1,枕:1.5,轻:1,沉:1,垂:0.8};
+
+function countLeaves(text, dict){
+  let score = 0, i = 0;
+  while(i < text.length){
+    let hit = 0;
+    if(i + 1 < text.length){ const w = text.substr(i, 2); if(dict[w] != null){ score += dict[w]; hit = 2; } }
+    if(!hit){ const c = text[i]; if(dict[c] != null){ score += dict[c]; hit = 1; } }
+    i += hit || 1;
+  }
+  return score;
+}
+function scoreSeg(s){
+  const p = countLeaves(s, POS), n = countLeaves(s, NEG);
+  const h = countLeaves(s, HIGH), c = countLeaves(s, CALM);
+  let v = (p - n) / (p + n + 2.2);
+  let a = 0.42 + ((h - c * 0.7) / (h + c + 2)) * 0.5;
+  a += (s.match(/[！!]/g) || []).length * 0.06;
+  a -= (s.match(/[…]/g) || []).length * 0.05;
+  a += (s.match(/[？?]/g) || []).length * 0.03;
+  return { v: Math.max(-1, Math.min(1, v * 1.7)), a: Math.max(0.06, Math.min(1, a)) };
+}
+function splitSegments(text){
+  const raw = text.replace(/[ \t\r]+/g, ' ').split(/[。！？!?；;…\n]+/).map(s => s.trim()).filter(Boolean);
+  if(!raw.length) return [];
+  const target = Math.max(4, Math.min(14, Math.round(text.length / 40)));
+  const merged = raw.slice();
+  while(merged.length > target){
+    let best = 0, bestLen = 1e9;
+    for(let i = 0; i < merged.length - 1; i++){
+      const L = merged[i].length + merged[i + 1].length;
+      if(L < bestLen){ bestLen = L; best = i; }
+    }
+    merged.splice(best, 2, merged[best] + '，' + merged[best + 1]);
+  }
+  let guard = 0;
+  while(merged.length < target && merged.length < 4 && guard++ < 8){
+    let idx = 0;
+    merged.forEach((s, i) => { if(s.length > merged[idx].length) idx = i; });
+    const s = merged[idx];
+    if(s.length < 14) break;
+    let cut = s.indexOf('，', Math.floor(s.length / 2) - 8);
+    if(cut < 6) cut = Math.floor(s.length / 2);
+    merged.splice(idx, 1, s.slice(0, cut + 1), s.slice(cut + 1));
+  }
+  return merged;
+}
+function analyze(text){
+  const segs = splitSegments(text);
+  const moods = segs.map(scoreSeg);
+  // 3 点平滑，避免单句抖动造成音乐跳变
+  const smooth = moods.map((m, i) => {
+    const a = moods[Math.max(0, i - 1)], b = moods[i], c = moods[Math.min(moods.length - 1, i + 1)];
+    return { v: (a.v + b.v * 2 + c.v) / 4, a: (a.a + b.a * 2 + c.a) / 4 };
+  });
+  return segs.map((s, i) => ({ text: s, ...smooth[i] }));
+}
+/* ============ 2. 情绪曲线 → 音乐参数 ============ */
+function mtof(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+function rnd(seed){
+  let s = seed % 2147483647; if(s <= 0) s += 2147483646;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+function triad(scale, deg, base){
+  return [deg, deg + 2, deg + 4].map(k => base + scale[k % 7] + 12 * Math.floor(k / 7));
+}
+const PAL_LABEL = { piano: '钢琴', guitar: '吉他', strings: '弦乐', synth: '律动电子', folk: '民乐' };
+// 从描述词 + 原文意象里认出该用哪套音色模板；没提乐器时用最中性的独奏钢琴，不再默认管弦大片
+function detectPalette(music, imagery){
+  const s = ((music || '') + ' ' + (imagery || '')).toLowerCase();
+  const count = re => (s.match(re) || []).length;
+  const score = {
+    piano: count(/\b(piano|keys|keyboard|music box|celesta|accordion)\b/g),
+    guitar: count(/\b(guitar|acoustic|folk|fingerpick\w*|ukulele|mandolin|banjo|strum\w*)\b/g),
+    strings: count(/\b(strings?|violin|cello|viola|orchestra\w*|brass|horn|harp|choir|cinematic|epic|timpani|soaring)\b/g),
+    synth: count(/\b(synth\w*|electronic|edm|lo-?fi|hip-?hop|trap|funk|disco|club|groove|bassline|arp\w*|drum machine|pulse)\b/g),
+    folk: count(/\b(guzheng|zither|erhu|pipa|dizi|xiao|guqin|yangqin|hulusi|bamboo flute|wooden flute|pentatonic|chinese)\b/g)
+  };
+  const order = ['folk', 'piano', 'guitar', 'strings', 'synth'];
+  let best = 'piano', bv = 0;
+  order.forEach(k => { if(score[k] > bv){ bv = score[k]; best = k; } });
+  return best;
+}
+function buildPlan(moods){
+  const plan = { segs: [], events: [], dur: 0 };
+  let t = 0.12;
+  const bpmMul = { piano: 0.92, guitar: 0.95, strings: 1, synth: 1.03, folk: 0.9 };
+  moods.forEach((m, si) => {
+    // 模型判断的配器模板优先；没有（本地词典模式 / 旧结果）才按关键词兜底识别
+    const pal = (m.palette && PAL_LABEL[m.palette]) ? m.palette : detectPalette(m.music, m.imagery);
+    const mellow = pal === 'piano' || pal === 'guitar' || pal === 'folk';
+    // 描述词里写明 bpm 就照它来（夹在 50–150），这样悬疑的慢速不会被 arousal 拉成追车；没写才按唤醒度估算
+    const mBpm = /(\d{2,3})\s*bpm/i.exec(m.music || '');
+    const bpm = mBpm ? Math.max(50, Math.min(150, Math.round(+mBpm[1])))
+      : Math.max(50, Math.min(150, Math.round((50 + m.a * 100) * bpmMul[pal])));
+    const beat = 60 / bpm;
+    const dark = m.v < -0.1;                                   // 情绪偏暗转小调
+    const scale7 = dark ? [0,2,3,5,7,8,10] : [0,2,4,5,7,9,11];
+    const pent = dark ? [0,3,5,7,10] : [0,2,4,7,9];
+    const root = dark ? 57 : 60;                               // A3 / C4
+    const degs = m.v >= 0.35 ? [0,2] : m.v >= 0.12 ? [0,3] : m.v > -0.35 ? [0,4] : [4,3];
+    const segDur = beat * 8;
+    const rand = rnd(si * 977 + 13);
+    // 段落功能决定编曲：铺垫克制、推进加层、转折点题、高潮全开、余韵收束
+    const fn = (m.function || '').trim();
+    const isIntro = fn === '铺垫', isTurn = fn === '转折', isClimax = fn === '高潮', isOutro = fn === '余韵';
+    // 次级情绪里与本段明暗相反、权重够大的，用作对位声部（可开关对比）
+    const counters = (m.secondary || []).filter(w => w.weight >= 0.25 &&
+      ((m.v < -0.1 && w.v > 0.12) || (m.v > 0.12 && w.v < -0.1)));
+    // 各模板的混响量：钢琴、吉他干一点更贴耳，弦乐保留空间感，电子更干
+    const wet = pal === 'piano' ? 0.26 : pal === 'guitar' ? 0.25 : pal === 'folk' ? 0.28 : pal === 'synth' ? 0.2 : 0.32;
+    plan.segs.push({ i: si, text: m.text, v: m.v, a: m.a, bpm, dark, palette: pal, t0: t, t1: t + segDur, music: m.music || '',
+      genre: m.genre || '', why: m.why || '',
+      primary: m.primary || null, secondary: m.secondary || [], surface: m.surface || '',
+      subtext: m.subtext || '', function: m.function || '', imagery: m.imagery || '',
+      hasCounter: counters.length > 0 });
+    for(let bar = 0; bar < 2; bar++){
+      const tb = t + bar * 4 * beat;
+      const deg = degs[bar];
+      const chord = triad(scale7, deg, root + 12);
+      // 伴奏层：钢琴/吉他模板不用弦乐长音铺底，改成钢琴柱式和弦或吉他分解和弦
+      if(pal === 'piano'){
+        const cg = (0.032 + m.a * 0.028) * (isIntro ? 0.9 : isOutro ? 0.92 : isClimax ? 1.15 : 1);
+        chord.forEach((f, k) => plan.events.push({ t: tb + k * 0.014, kind: 'pluck', freq: mtof(f),
+          dur: Math.min(4 * beat * 0.92, 2.4), gain: cg * 0.9, type: 'sine', wet, mellow: true }));
+      }else if(pal === 'guitar'){
+        const cg = (0.028 + m.a * 0.026) * (isIntro ? 0.92 : isOutro ? 0.95 : isClimax ? 1.12 : 1);
+        for(let k = 0; k < 8; k++){
+          const tone = chord[k % 3] + (k % 6 >= 3 ? 12 : 0);
+          plan.events.push({ t: tb + k * beat / 2, kind: 'pluck', freq: mtof(tone),
+            dur: Math.min(0.8, beat), gain: cg, type: 'triangle', wet, mellow: true });
+        }
+      }else if(pal === 'folk'){
+        // 民乐模板：高八度的拨弦分解（近似古筝/琵琶的颗粒感），五声音阶本身就是五声，更贴古风
+        const cg = (0.03 + m.a * 0.026) * (isIntro ? 0.92 : isOutro ? 0.95 : isClimax ? 1.1 : 1);
+        for(let k = 0; k < 8; k++){
+          const tone = chord[k % 3] + (k % 6 >= 3 ? 12 : 0) + 12;
+          plan.events.push({ t: tb + k * beat / 2, kind: 'pluck', freq: mtof(tone),
+            dur: Math.min(0.7, beat), gain: cg, type: 'sine', wet, mellow: true });
+        }
+      }else{
+        const padGain = (0.048 + m.a * 0.048) * (isIntro ? 0.88 : isOutro ? 0.95 : isClimax ? 1.1 : 1);
+        plan.events.push({ t: tb, kind: 'pad', freqs: chord, dur: 4 * beat,
+          gain: padGain, cutoff: 480 + m.a * 2100 + Math.max(0, m.v) * 500 + (isClimax ? 350 : 0),
+          type: dark ? 'sawtooth' : 'triangle', wet });
+      }
+      // 主导 + 对位：次级情绪里明暗与主导相反者，叠加一层反向低音 pad，造出「笑着哭」的张力；转折与高潮时更突出
+      counters.forEach(w => {
+        const cs = w.v > 0 ? [0,2,4,5,7,9,11] : [0,2,3,5,7,8,10];
+        const cr = w.v > 0 ? 60 : 57;
+        plan.events.push({ t: tb, kind: 'pad', freqs: triad(cs, deg, cr - 12), dur: 4 * beat,
+          gain: (0.02 + w.weight * 0.032) * ((isTurn || isClimax) ? 1.25 : 1) * (mellow ? 0.72 : 1),
+          cutoff: 340 + w.a * 700, type: 'sawtooth', opposite: true, wet: wet + 0.05 });
+      });
+      // 低音：钢琴/吉他/民乐很轻，弦乐中等，电子加重
+      const bassGain = (pal === 'piano' ? 0.075 : pal === 'guitar' ? 0.095 : pal === 'folk' ? 0.08 : pal === 'synth' ? 0.17 : 0.14)
+        + m.a * (pal === 'synth' ? 0.1 : 0.06);
+      plan.events.push({ t: tb, kind: 'bass', freq: mtof(root - 12 + scale7[deg]),
+        dur: 4 * beat * 0.92, gain: bassGain * (isClimax ? 1.1 : 1), wet: wet * 0.3 });
+      // 鼓点：钢琴、吉他完全不进鼓；弦乐只在很激烈/高潮时轻进；电子常驻
+      if(pal === 'synth' || pal === 'strings'){
+        const kickTh = pal === 'synth' ? (isClimax ? 0.4 : 0.5) : (isClimax ? 0.62 : 0.76);
+        if(m.a > kickTh){
+          const hits = m.a > kickTh + 0.28 ? [0, 1, 2, 3] : [0, 2];
+          hits.forEach(b => plan.events.push({ t: tb + b * beat, kind: 'kick', gain: (pal === 'synth' ? 0.26 : 0.18) + m.a * 0.18 }));
+        }
+        const hatTh = pal === 'synth' ? (isClimax ? 0.5 : 0.62) : 0.9;
+        if(m.a > hatTh){
+          for(let h = 0; h < 8; h++) plan.events.push({ t: tb + h * beat / 2, kind: 'hat', gain: pal === 'synth' ? (h % 2 ? 0.028 : 0.05) : 0.022 });
+        }
+      }
+      // 推进段：弦乐/电子加一层轻柔的分解和弦，让段落动起来（钢琴吉他已有伴奏型）
+      if((pal === 'strings' || pal === 'synth') && fn === '推进' && m.a >= 0.3){
+        for(let k = 0; k < 8; k++){
+          const tone = chord[k % 3] + (k % 6 >= 3 ? 12 : 0);
+          plan.events.push({ t: tb + k * beat / 2, kind: 'pluck', freq: mtof(tone),
+            dur: 0.32, gain: 0.03 + m.a * 0.028, type: 'triangle', wet });
+        }
+      }
+      // 转折段：段首一记清亮高音，提示情绪拐点
+      if(isTurn && bar === 0) plan.events.push({ t: tb, kind: 'pluck', freq: mtof(root + 36 + pent[0]),
+        dur: 1.1, gain: 0.062, type: 'sine', wet });
+      // 旋律：唤醒度 + 段落功能决定音符疏密
+      let step = m.a >= 0.72 ? 0.5 : m.a >= 0.45 ? 1 : 2;
+      if(isClimax && step > 0.5) step = 0.5;
+      if((isIntro || isOutro) && step < 1) step = 1;
+      let idx = 2, tb2 = tb;
+      for(let k = 0; k * step < 4; k++){
+        const tn = tb2 + k * step * beat;
+        const restP = (isIntro || isOutro) ? 0.42 : m.a < 0.3 ? 0.3 : 0.05;
+        if(rand() >= restP){
+          const move = rand() < 0.5 ? (dark ? -1 : 1) : (rand() < 0.5 ? 1 : -1);
+          idx = Math.max(0, Math.min(4, idx + move));
+          const oct = rand() < 0.18 ? 12 : 0;
+          plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 24 + pent[idx] + oct),
+            dur: Math.min(0.55, step * beat * 0.9), gain: (0.085 + m.a * 0.1) * (isClimax ? 1.1 : 1),
+            type: (pal === 'synth' && m.a > 0.7) ? 'square' : 'triangle', wet, mellow });
+          // 高潮段：主旋律高八度叠一层，厚度加倍（钢琴/吉他克制一点）
+          if(isClimax && m.a >= 0.6 && rand() < (mellow ? 0.32 : 0.5)){
+            plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 36 + pent[idx] + oct),
+              dur: Math.min(0.5, step * beat * 0.8), gain: 0.04 + m.a * 0.04, type: 'triangle', wet, mellow });
+          }
+        }
+      }
+    }
+    t += segDur;
+  });
+  plan.dur = t + 1.4;
+  plan.events.sort((x, y) => x.t - y.t);
+  return plan;
+}
+/* ============ 3. 音频引擎 ============ */
+let ctx = null, master = null, streamDest = null, active = [], plan = null;
+let playing = false, startAt = 0, offsetAt = 0, curT = 0, raf = 0, rec = null, recChunks = [], recording = false;
+let noiseBuf = null, reverb = null;
+
+function makeIR(sec, decay){
+  const len = Math.floor(ctx.sampleRate * sec);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for(let ch = 0; ch < 2; ch++){
+    const d = buf.getChannelData(ch);
+    for(let i = 0; i < len; i++){
+      const x = i / len;
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, decay) * (1 - 0.25 * x);
+    }
+  }
+  return buf;
+}
+function initAudio(){
+  if(ctx) return ctx;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain(); master.gain.value = 0.82;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.22;
+  const out = ctx.createGain(); out.gain.value = 1;
+  master.connect(comp); comp.connect(out); out.connect(ctx.destination);
+  streamDest = ctx.createMediaStreamDestination(); out.connect(streamDest);
+  // 程序生成的混响脉冲响应（约 1.2 秒衰减），保留空间感但不再像大礼堂/预告片
+  reverb = ctx.createConvolver();
+  reverb.buffer = makeIR(1.2, 2.4);
+  const revHp = ctx.createBiquadFilter(); revHp.type = 'highpass'; revHp.frequency.value = 180;
+  const revOut = ctx.createGain(); revOut.gain.value = 0.62;
+  reverb.connect(revHp); revHp.connect(revOut); revOut.connect(master);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return ctx;
+}
+// 干声进主总线，按 wet 比例再送一路到混响
+function route(node, wet){
+  node.connect(master);
+  if(reverb && wet > 0){
+    const w = ctx.createGain(); w.gain.value = wet;
+    node.connect(w); w.connect(reverb);
+  }
+}
+function vPad(t, ev){
+  const g = ctx.createGain(), f = ctx.createBiquadFilter();
+  f.type = 'lowpass'; f.Q.value = 0.8;
+  // 滤波包络：起音偏暗、随后打开，模拟弦乐渐入
+  f.frequency.setValueAtTime(Math.max(180, ev.cutoff * 0.55), t);
+  f.frequency.linearRampToValueAtTime(ev.cutoff, t + Math.min(0.9, ev.dur * 0.4));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.32);
+  g.gain.setValueAtTime(ev.gain, t + ev.dur * 0.72);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ev.dur + 0.7);
+  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.45);
+  ev.freqs.forEach((m, i) => {
+    // 每个音用两只微失谐振荡器叠出合唱感，根音再加一只低八度暖底
+    [-7, 7].forEach(dt => {
+      const o = ctx.createOscillator(); o.type = ev.type; o.frequency.value = mtof(m);
+      o.detune.value = dt + (i - 1) * 4;
+      const og = ctx.createGain(); og.gain.value = 0.17;
+      o.connect(og); og.connect(f); o.start(t); o.stop(t + ev.dur + 0.75);
+      active.push(o);
+    });
+    if(i === 0){
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = mtof(m - 12);
+      const og = ctx.createGain(); og.gain.value = 0.16;
+      o.connect(og); og.connect(f); o.start(t); o.stop(t + ev.dur + 0.75);
+      active.push(o);
+    }
+  });
+}
+function vPluck(t, ev){
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.Q.value = 0.5;
+  // 亮度随音高与衰减变化，模拟琴槌击弦；钢琴/吉他模板（mellow）压暗高频，更像木质共鸣而不是电子音
+  f.frequency.setValueAtTime(Math.min(6000, ev.freq * (ev.mellow ? 3.2 : 5)), t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(600, ev.freq * (ev.mellow ? 1.05 : 1.2)), t + Math.max(0.12, ev.dur));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.007);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.16, ev.dur));
+  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.3);
+  const o = ctx.createOscillator(); o.type = ev.type === 'square' ? 'sawtooth' : ev.type;
+  o.frequency.value = ev.freq;
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = ev.freq;
+  const og = ctx.createGain(); og.gain.value = 0.75; o.connect(og); og.connect(f);
+  const og2 = ctx.createGain(); og2.gain.value = 0.35; o2.connect(og2); og2.connect(f);
+  const o3 = ctx.createOscillator(); o3.type = 'sine'; o3.frequency.value = ev.freq * 2;
+  const og3 = ctx.createGain();
+  og3.gain.setValueAtTime(ev.gain * 0.4, t);
+  og3.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.1, ev.dur * 0.45));
+  o3.connect(og3); og3.connect(f);
+  const end = t + Math.max(0.18, ev.dur) + 0.08;
+  [o, o2, o3].forEach(x => { x.start(t); x.stop(end); active.push(x); });
+}
+function vBass(t, ev){
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator();
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.frequency.value = 320;
+  o.type = 'triangle'; o.frequency.value = ev.freq;
+  o2.type = 'sine'; o2.frequency.value = ev.freq;
+  const og = ctx.createGain(); og.gain.value = 0.55;
+  const og2 = ctx.createGain(); og2.gain.value = 0.75;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.04);
+  g.gain.setValueAtTime(ev.gain, t + ev.dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ev.dur + 0.18);
+  o.connect(og); og.connect(f); o2.connect(og2); og2.connect(f);
+  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.08);
+  o.start(t); o2.start(t); o.stop(t + ev.dur + 0.22); o2.stop(t + ev.dur + 0.22);
+  active.push(o, o2);
+}
+function vKick(t, ev){
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(135, t);
+  o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+  g.gain.setValueAtTime(ev.gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+  o.connect(g); route(g, 0.06); o.start(t); o.stop(t + 0.26);
+  active.push(o);
+}
+function vHat(t, ev){
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 6800;
+  g.gain.setValueAtTime(ev.gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+  s.connect(f); f.connect(g); route(g, 0.25); s.start(t); s.stop(t + 0.07);
+  active.push(s);
+}
+function scheduleAll(fromT){
+  const map = { pad: vPad, pluck: vPluck, bass: vBass, kick: vKick, hat: vHat };
+  const withCounter = document.getElementById('counterOn').checked;
+  active = [];
+  plan.events.forEach(ev => {
+    if(ev.opposite && !withCounter) return;   // 关掉对位声部时只留主导层
+    if(ev.t < fromT - 0.02) return;
+    const t = startAt + (ev.t - fromT);
+    if(t < ctx.currentTime - 0.05) return;
+    map[ev.kind](Math.max(t, ctx.currentTime), ev);
+  });
+}
+function play(fromT){
+  if(!plan) return;
+  initAudio(); if(ctx.state === 'suspended') ctx.resume();
+  stopAll(true);
+  fromT = Math.max(0, Math.min(fromT || 0, plan.dur - 0.4));
+  startAt = ctx.currentTime + 0.09; offsetAt = fromT; playing = true;
+  scheduleAll(fromT);
+  document.getElementById('status').textContent = '播放中';
+  document.getElementById('stop').disabled = false;
+  document.getElementById('play').disabled = true;
+  tick();
+}
+function stopAll(silent){
+  playing = false; cancelAnimationFrame(raf);
+  active.forEach(n => { try{ n.stop(); }catch(e){} });
+  active = [];
+  if(!silent){
+    curT = 0;
+    document.getElementById('status').textContent = '已停止';
+    document.getElementById('play').disabled = !plan;
+    document.getElementById('stop').disabled = true;
+    document.getElementById('prog').style.width = '0%';
+    draw();
+  }
+}
+function tick(){
+  if(!playing) return;
+  curT = offsetAt + (ctx.currentTime - startAt);
+  if(curT >= plan.dur){
+    if(recording) finishRec();
+    stopAll(); return;
+  }
+  document.getElementById('prog').style.width = (curT / plan.dur * 100) + '%';
+  draw();
+  raf = requestAnimationFrame(tick);
+}
+function exportAudio(){
+  if(!plan) return;
+  if(!window.MediaRecorder || !window.MediaStream){ document.getElementById('status').textContent = '当前浏览器不支持录音导出，请直接点「播放音乐」试听'; return; }
+  initAudio();
+  const cands = [['audio/webm;codecs=opus', '.webm'], ['audio/webm', '.webm'], ['audio/mp4', '.m4a']];
+  let mime = '', ext = '.webm';
+  for(const pair of cands){ if(MediaRecorder.isTypeSupported(pair[0])){ mime = pair[0]; ext = pair[1]; break; } }
+  if(!mime){ document.getElementById('status').textContent = '当前浏览器不支持录音导出，请直接点「播放音乐」试听'; return; }
+  const recBtn = document.getElementById('rec');
+  const dlOut = document.getElementById('dlOut');
+  recChunks = []; recording = true; recBtn.disabled = true;
+  dlOut.innerHTML = '';
+  rec = new MediaRecorder(streamDest.stream, { mimeType: mime });
+  rec.ondataavailable = e => { if(e.data.size) recChunks.push(e.data); };
+  rec.onstop = () => {
+    recBtn.disabled = !plan;
+    const blob = new Blob(recChunks, { type: mime });
+    const name = '文声生成-' + Date.now() + ext;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    dlOut.innerHTML = '音频已生成：<b>' + name + '</b>（' + Math.max(1, Math.round(blob.size / 1024)) + ' KB） · ' +
+      '<a href="' + url + '" download="' + name + '" style="color:#8fb4ff">没自动保存？点这里手动下载</a>';
+    document.getElementById('status').textContent = '已导出音频文件，可在浏览器下载目录查看';
+  };
+  rec.start();
+  play(0);
+  document.getElementById('status').textContent = '正在录制并导出音频…（约 ' + plan.dur.toFixed(0) + ' 秒，请勿关闭页面）';
+}
+function finishRec(){
+  recording = false;
+  if(rec && rec.state !== 'inactive') rec.stop();
+  rec = null;
+}
+/* ============ 4. 绘制与交互 ============ */
+const cv = document.getElementById('cv'), c2d = cv.getContext('2d');
+const COL = { pos: '#57d6a4', neg: '#6f8ff7', hot: '#ff9f5a', grid: '#242c3a', txt: '#8b93a7' };
+
+function fitCanvas(){
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  c2d.setTransform(dpr, 0, 0, dpr, 0, 1);
+  return { w: r.width, h: r.height };
+}
+function draw(){
+  const { w, h } = fitCanvas();
+  c2d.clearRect(0, 0, w, h);
+  c2d.fillStyle = '#12161e'; c2d.fillRect(0, 0, w, h);
+  if(!plan){
+    c2d.fillStyle = COL.txt; c2d.font = '13px system-ui'; c2d.textAlign = 'center';
+    c2d.fillText('粘贴文章并生成后，这里显示情绪曲线', w / 2, h / 2);
+    return;
+  }
+  const L = 34, R = 12, T = 12, HB = 108, HA = 124, AB = 198;
+  const dur = plan.dur;
+  const X = t => L + (t / dur) * (w - L - R);
+  const YV = v => HB - (v + 1) / 2 * (HB - T);
+  const YA = a => AB - a * (AB - HA);
+
+  // 段落分隔与当前段高亮
+  plan.segs.forEach(s => {
+    if(playing && curT >= s.t0 && curT < s.t1){
+      c2d.fillStyle = 'rgba(47,109,240,.13)';
+      c2d.fillRect(X(s.t0), T - 6, Math.max(1, X(s.t1) - X(s.t0)), AB - T + 12);
+    }
+    c2d.strokeStyle = COL.grid; c2d.lineWidth = 1;
+    c2d.beginPath(); c2d.moveTo(X(s.t0), T - 4); c2d.lineTo(X(s.t0), AB + 4); c2d.stroke();
+  });
+  // 基线
+  c2d.setLineDash([3, 4]); c2d.strokeStyle = '#2f3949';
+  [YV(1), YV(0), YV(-1), YA(1), YA(0)].forEach(y => {
+    c2d.beginPath(); c2d.moveTo(L, y); c2d.lineTo(w - R, y); c2d.stroke();
+  });
+  c2d.setLineDash([]);
+  c2d.fillStyle = COL.txt; c2d.font = '10.5px system-ui'; c2d.textAlign = 'right';
+  c2d.fillText('情感', L - 6, T + 24); c2d.fillText('强度', L - 6, HA + 30);
+  c2d.textAlign = 'left';
+  c2d.fillText('偏亮', L + 3, YV(0.86)); c2d.fillText('偏暗', L + 3, YV(-0.86));
+
+  // 情感曲线（按段落中点平滑连接）
+  const pts = plan.segs.map(s => ({ x: X((s.t0 + s.t1) / 2), v: s.v, a: s.a }));
+  c2d.beginPath(); c2d.moveTo(X(0), YV(0));
+  pts.forEach(p => c2d.lineTo(p.x, YV(p.v)));
+  c2d.lineTo(X(dur), YV(0)); c2d.closePath();
+  const grad = c2d.createLinearGradient(0, T, 0, HB);
+  grad.addColorStop(0, 'rgba(87,214,164,.34)'); grad.addColorStop(1, 'rgba(111,143,247,.28)');
+  c2d.fillStyle = grad; c2d.fill();
+  c2d.beginPath();
+  pts.forEach((p, i) => {
+    if(i === 0) c2d.moveTo(p.x, YV(p.v)); else c2d.lineTo(p.x, YV(p.v));
+  });
+  c2d.strokeStyle = '#8fe6c4'; c2d.lineWidth = 2; c2d.stroke();
+
+  // 强度曲线
+  c2d.beginPath(); c2d.moveTo(X(0), YA(0));
+  pts.forEach(p => c2d.lineTo(p.x, YA(p.a)));
+  c2d.lineTo(X(dur), YA(0)); c2d.closePath();
+  c2d.fillStyle = 'rgba(255,159,90,.16)'; c2d.fill();
+  c2d.beginPath();
+  pts.forEach((p, i) => { if(i === 0) c2d.moveTo(p.x, YA(p.a)); else c2d.lineTo(p.x, YA(p.a)); });
+  c2d.strokeStyle = COL.hot; c2d.lineWidth = 1.8; c2d.stroke();
+
+  // 段落中点
+  pts.forEach(p => {
+    c2d.beginPath(); c2d.arc(p.x, YV(p.v), 2.8, 0, 7); c2d.fillStyle = p.v >= 0 ? COL.pos : COL.neg; c2d.fill();
+  });
+  // 段落标记：高潮 / 转折 / 对位，标在曲线底下，一眼看清结构
+  const arc = plan.arc || {};
+  const turns = (arc.turns || []).map(x => Number(x) - 1);
+  const climax = Number(arc.climax || 0) - 1;
+  plan.segs.forEach((s, i) => {
+    const marks = [];
+    if(i === climax) marks.push('高潮');
+    if(turns.indexOf(i) >= 0) marks.push('转折');
+    if(s.hasCounter) marks.push('对位');
+    if(!marks.length) return;
+    c2d.font = '9.5px system-ui'; c2d.textAlign = 'center';
+    c2d.fillStyle = marks[0] === '高潮' ? '#ff9f5a' : marks[0] === '转折' ? '#ffd479' : '#b39ddb';
+    c2d.fillText(marks.join('·'), X((s.t0 + s.t1) / 2), AB + 15);
+  });
+  // 播放游标
+  if(playing || curT > 0){
+    const cx = X(Math.min(curT, dur));
+    c2d.strokeStyle = 'rgba(255,255,255,.8)'; c2d.lineWidth = 1.2;
+    c2d.beginPath(); c2d.moveTo(cx, T - 6); c2d.lineTo(cx, AB + 6); c2d.stroke();
+    const now = plan.segs.find(s => curT >= s.t0 && curT < s.t1);
+    if(now){
+      c2d.fillStyle = '#dfe6f5'; c2d.font = '11.5px system-ui'; c2d.textAlign = 'left';
+      const label = '第 ' + (now.i + 1) + ' 段 · ' + Math.round(now.bpm) + ' BPM';
+      c2d.fillText(label, Math.min(cx + 6, w - 100), T + 10);
+    }
+  }
+  renderSegs();
+}
+let lastOnIdx = -1;
+function renderSegs(){
+  const box = document.getElementById('segs');
+  if(!plan){ box.innerHTML = ''; lastOnIdx = -1; return; }
+  const cur = plan.segs.findIndex(s => curT >= s.t0 && curT < s.t1);
+  const sig = plan.segs.map(s => s.text + '|' + (s.music || '') + '|' + (s.genre || '')).join('|');
+  if(box.dataset.sig !== sig){
+    box.dataset.sig = sig;
+    box.innerHTML = plan.segs.map((s, i) => {
+      const tone = s.v >= 0.12 ? '偏亮' : s.v <= -0.12 ? '偏暗' : '中性';
+      const energy = s.a >= 0.72 ? '激烈' : s.a >= 0.45 ? '起伏' : '平静';
+      const p = s.primary && s.primary.word;
+      const secs = (s.secondary || []).map(w => w.word).filter(Boolean);
+      const ems = (p || secs.length)
+        ? '<span class="tag" style="background:#1d2a3f;color:#a8c4ff">' +
+          (p ? p.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) : '') +
+          (secs.length ? (p ? ' / ' : '') + secs.slice(0, 2).join('·').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) : '') +
+          '</span>' : '';
+      return '<div class="seg" data-i="' + i + '"><span class="n">' + (i + 1) + '</span>' +
+        '<span class="t">' + s.text.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) + '</span>' +
+        '<span class="tag">' + tone + '·' + energy + '</span>' +
+        (s.palette ? '<span class="tag">' + (PAL_LABEL[s.palette] || '') + (s.genre ? '·' + s.genre.replace(/[<>&]/g, esc) : '') + '</span>' : '') + ems +
+        '<span class="p">' + Math.round(s.bpm) + '</span>' +
+        (s.music ? '<span class="m">' + s.music.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) + '</span>' : '') +
+        '</div>';
+    }).join('');
+    box.querySelectorAll('.seg').forEach(el => {
+      el.onclick = () => { if(plan){ play(plan.segs[+el.dataset.i].t0); showRead(+el.dataset.i); } };
+    });
+  }
+  box.querySelectorAll('.seg').forEach((el, i) => el.classList.toggle('on', i === cur));
+  // 播放到新的段落时，原文跟着滚动到可见位置
+  if(cur !== lastOnIdx){
+    lastOnIdx = cur;
+    const el = box.querySelector('.seg.on');
+    if(el && box.scrollHeight > box.clientHeight + 4) el.scrollIntoView({ block: 'nearest' });
+  }
+}
+function applyPlan(moods, source, prompt, arc){
+  stopAll();
+  plan = buildPlan(moods);
+  plan.prompt = (prompt || '').trim();
+  plan.arc = arc || null;
+  plan.source = source || '';
+  ASK_HISTORY = [];
+  lastOnIdx = -1;
+  renderAsk(false);
+  renderDesc();
+  renderRead();
+  const avgA = moods.reduce((s, m) => s + m.a, 0) / moods.length;
+  const avgV = moods.reduce((s, m) => s + m.v, 0) / moods.length;
+  const avgBpm = Math.round(plan.segs.reduce((s, x) => s + x.bpm, 0) / plan.segs.length);
+  const pals = [...new Set(plan.segs.map(s => s.palette).filter(Boolean))].map(k => PAL_LABEL[k] || k);
+  const genres = [...new Set(plan.segs.map(s => s.genre).filter(Boolean))].slice(0, 3);
+  document.getElementById('meta').innerHTML =
+    '段落 <b>' + plan.segs.length + '</b>' +
+    '· 时长 <b>' + plan.dur.toFixed(1) + 's</b>' +
+    '· 平均速度 <b>' + avgBpm + ' BPM</b>' +
+    (pals.length ? '· 配器 <b>' + pals.join(' / ') + '</b>' : '') +
+    (genres.length ? '· 风格 <b>' + genres.join(' / ') + '</b>' : '') +
+    '· 整体色调 <b>' + (avgV > 0.12 ? '偏亮（大调五声）' : avgV < -0.12 ? '偏暗（小调五声）' : '中性摆荡') + '</b>' +
+    '· 平均强度 <b>' + Math.round(avgA * 100) + '%</b>' +
+    '· 来源 <b>' + source + '</b>';
+  document.getElementById('play').disabled = false;
+  document.getElementById('stop').disabled = true;
+  document.getElementById('rec').disabled = false;
+  document.getElementById('outRow').style.display = '';
+  document.getElementById('outReport').disabled = false;
+  document.getElementById('outDesc').disabled = false;
+  document.getElementById('outCopy').disabled = false;
+  syncOutSuno();
+  document.getElementById('dlOut').innerHTML = '';
+  document.getElementById('prog').style.width = '0%';
+  draw();
+}
+const esc = c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]);
+let SUNO_READY = false, sunoBusy = false;
+// Suno 按钮常驻在「产物」行，只在条件齐备时启用（有 AI 整首提示词 + 已配置 Suno Key + 不在生成中）
+function syncOutSuno(){
+  const b = document.getElementById('outSuno');
+  if(!b) return;
+  const ok = !!(plan && plan.prompt && SUNO_READY);
+  b.disabled = sunoBusy || !ok;
+  const tip = ok ? '按当前整首提示词调用 Suno 生成两首成品 mp3，发起前会再次确认' :
+    (!plan ? '先生成结果' : (!plan.prompt ? '本地词典模式没有整首提示词，先点「AI 深度分析并生成」再走 Suno' : '未配置 Suno API Key，可在「API Key 设置」里填入'));
+  b.title = tip;
+  const hint = document.getElementById('outSunoHint');
+  if(hint) hint.textContent = (sunoBusy || ok) ? '' : '← ' + tip;
+}
+function allDescText(){
+  if(!plan) return '';
+  const lines = [];
+  if(plan.prompt) lines.push('[整首] ' + plan.prompt, '');
+  plan.segs.forEach((s, i) => {
+    if(!s.music) return;
+    const tag = s.palette || s.genre ? ' [' + (PAL_LABEL[s.palette] || s.palette || '') + (s.genre ? ' · ' + s.genre : '') + ']' : '';
+    lines.push('[' + (i + 1) + ']' + tag + ' ' + s.music);
+  });
+  return lines.join('\n').trim();
+}
+function renderDesc(){
+  const wrap = document.getElementById('desc');
+  const has = plan && (plan.prompt || plan.segs.some(s => s.music));
+  wrap.style.display = has ? '' : 'none';
+  if(!has) return;
+  document.getElementById('promptText').value = plan.prompt || '（本次没有返回总提示词）';
+  document.getElementById('segDescs').innerHTML = plan.segs.map((s, i) =>
+    s.music ? '<div class="seg-p"><b>' + (i + 1) + '</b><span>' + s.music.replace(/[<>&]/g, esc) + '</span></div>' : ''
+  ).join('');
+  document.getElementById('sunoRow').style.display = (plan.prompt && SUNO_READY) ? '' : 'none';
+  document.getElementById('sunoStatus').textContent = '纯音乐 · 发起前会先确认余额，通常返回两首';
+  document.getElementById('sunoOut').innerHTML = '';
+}
+let lastSeg = null;
+function renderRead(){
+  const wrap = document.getElementById('read');
+  const has = plan && (plan.arc && plan.arc.type || plan.segs.some(s =>
+    (s.primary && s.primary.word) || (s.secondary && s.secondary.length) || s.surface || s.subtext || s.imagery));
+  wrap.style.display = has ? '' : 'none';
+  if(!has) return;
+  const a = plan.arc || {};
+  document.getElementById('arcLine').innerHTML = a.type
+    ? '情绪弧线：<b>' + String(a.type).replace(/[<>&]/g, esc) + '</b>' +
+      (a.turns && a.turns.length ? ' · 转折在第 ' + a.turns.join('、') + ' 段' : '') +
+      (a.climax ? ' · 高潮第 ' + a.climax + ' 段' : '') +
+      (a.ending ? ' · 余韵：' + String(a.ending).replace(/[<>&]/g, esc) : '') : '';
+  showRead(lastSeg != null ? lastSeg : 0);
+}
+function showRead(i){
+  lastSeg = i;
+  const box = document.getElementById('readDetail');
+  const s = plan && plan.segs[i];
+  if(!s){ box.innerHTML = ''; return; }
+  const ems = [];
+  if(s.primary && s.primary.word) ems.push('<span class="em">主导 ' + s.primary.word.replace(/[<>&]/g, esc) + '</span>');
+  (s.secondary || []).forEach(w => { if(w.word) ems.push('<span class="em">并存 ' + w.word.replace(/[<>&]/g, esc) + '</span>'); });
+  const line = (k, v) => '<div class="rd"><span class="lbl">' + k + '</span>' + (v || '—').replace(/[<>&]/g, esc) + '</div>';
+  box.innerHTML = '<div class="rd"><b>第 ' + (i + 1) + ' 段解读</b>' + (ems.length ? ' ' + ems.join('') : '') + '</div>' +
+    line('表层', s.surface) + line('潜层', s.subtext) +
+    '<div class="rd"><span class="lbl">功能</span>' + (s.function || '—').replace(/[<>&]/g, esc) +
+    '<span class="lbl" style="margin-left:12px">意象</span>' + (s.imagery || '—').replace(/[<>&]/g, esc) + '</div>' +
+    (s.palette || s.genre ? '<div class="rd"><span class="lbl">配器</span>' +
+      ((PAL_LABEL[s.palette] || '—') + (s.genre ? ' · ' + s.genre : '')).replace(/[<>&]/g, esc) +
+      (s.why ? '　<span style="color:var(--dim)">' + s.why.replace(/[<>&]/g, esc) + '</span>' : '') + '</div>' : '');
+}
+let ASK_HISTORY = [], askBusy = false;
+function renderAsk(pending, errMsg){
+  const out = document.getElementById('askOut');
+  out.innerHTML = ASK_HISTORY.map(h =>
+    '<div class="qa"><div class="q">你：' + h.q.replace(/[<>&]/g, esc) + '</div><div class="a">答：' + h.a.replace(/[<>&]/g, esc) + '</div></div>'
+  ).join('') + (pending ? '<div class="a" style="color:var(--dim)">思考中…</div>' : '') +
+    (errMsg ? '<div class="a" style="color:#ff9f5a">追问失败：' + String(errMsg).replace(/[<>&]/g, esc) + '</div>' : '');
+}
+document.getElementById('askBtn').onclick = async () => {
+  const inp = document.getElementById('askInput');
+  const q = inp.value.trim();
+  if(!q || askBusy) return;
+  askBusy = true;
+  renderAsk(true);
+  try{
+    const r = await fetch('/api/ask', { method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ question: q, segment: (lastSeg != null ? lastSeg + 1 : null), history: ASK_HISTORY.slice(-4) }) });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    ASK_HISTORY.push({ q: q, a: j.answer });
+    if(ASK_HISTORY.length > 6) ASK_HISTORY.shift();
+    inp.value = '';
+    renderAsk(false);
+  }catch(e){ renderAsk(false, e.message); }
+  finally{ askBusy = false; }
+};
+document.getElementById('askInput').addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('askBtn').click(); }
+});
+document.getElementById('copyPrompt').onclick = async () => {
+  if(!plan || !plan.prompt) return;
+  try{ await navigator.clipboard.writeText(plan.prompt); }catch(e){}
+  const st = document.getElementById('status');
+  st.textContent = '已复制整首总提示词';
+  setTimeout(() => { if(st.textContent === '已复制整首总提示词') st.textContent = '已生成，可播放'; }, 1600);
+};
+document.getElementById('copyAll').onclick = async () => {
+  const txt = allDescText();
+  if(!txt) return;
+  try{ await navigator.clipboard.writeText(txt); }catch(e){}
+  const st = document.getElementById('status');
+  st.textContent = '已复制全部描述词（整首 + 分段）';
+  setTimeout(() => { if(st.textContent === '已复制全部描述词（整首 + 分段）') st.textContent = '已生成，可播放'; }, 1600);
+};
+document.getElementById('saveDesc').onclick = () => {
+  if(!plan || !allDescText()) return;
+  const data = {
+    prompt: plan.prompt || '',
+    arc: plan.arc || null,
+    segments: plan.segs.map(s => ({ text: s.text, valence: +(s.v * 0.5 + 0.5).toFixed(3), arousal: +s.a.toFixed(3),
+      palette: s.palette || '', genre: s.genre || '', why: s.why || '', music: s.music || '',
+      primary: s.primary || null, secondary: s.secondary || [], surface: s.surface || '',
+      subtext: s.subtext || '', function: s.function || '', imagery: s.imagery || '' }))
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '文声-音乐描述词.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+function renderSuno(songs){
+  document.getElementById('sunoOut').innerHTML = songs.map((s, i) => {
+    const url = String(s.audio_url || '').replace(/"/g, '&quot;');
+    return '<div style="margin-top:10px"><div class="hint">' + (i + 1) + '. ' + (s.song_title || '未命名') +
+      (s.duration ? ' · ' + Math.round(s.duration) + 's' : '') + (s.style_tags ? ' · ' + s.style_tags : '') +
+      ' · <a href="' + url + '" target="_blank" rel="noopener" style="color:#8fb4ff">下载 mp3</a></div>' +
+      '<audio controls preload="none" src="' + url + '" style="width:100%;margin-top:4px"></audio></div>';
+  }).join('');
+}
+document.getElementById('sunoBtn').onclick = async () => {
+  if(sunoBusy || !plan || !plan.prompt) return;
+  const st = document.getElementById('sunoStatus'), btn = document.getElementById('sunoBtn');
+  const outBtn = document.getElementById('outSuno');
+  const oldBtn = btn.textContent, oldOut = outBtn.textContent;
+  const sayBtn = s => { btn.textContent = s; outBtn.textContent = s; };
+  sunoBusy = true;
+  btn.disabled = true;
+  syncOutSuno();
+  document.body.classList.add('busy');
+  let tick = null, t0 = Date.now();
+  const setPhase = (msg) => {
+    st.textContent = msg;
+    const elapsed = Math.round((Date.now() - t0) / 1000);
+    sayBtn('正在生成… ' + elapsed + ' 秒');
+  };
+  try{
+    t0 = Date.now(); setPhase('正在查询余额…');
+    const br = await fetch('/api/music/balance', { headers: apiHeaders() });
+    const bj = await br.json();
+    if(!br.ok) throw new Error(bj.error || ('HTTP ' + br.status));
+    if(!confirm('本次将消耗约 ¥0.6 额度（通常返回两首纯音乐）。\n当前余额：' + bj.text + '\n确认发起吗？')){
+      st.textContent = '已取消，未消耗额度';
+      return;
+    }
+    t0 = Date.now(); setPhase('正在提交生成任务…');
+    tick = setInterval(() => {
+      if(!sunoBusy) return;
+      const s = Math.round((Date.now() - t0) / 1000);
+      st.textContent = 'Suno 正在后台生成，通常需要 1–3 分钟，请勿关闭页面… 已等待 ' + s + ' 秒';
+      sayBtn('正在生成… ' + s + ' 秒');
+    }, 1000);
+    const cr = await fetch('/api/music/create', {
+      method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ description: plan.prompt, instrumental: true })
+    });
+    const cj = await cr.json();
+    if(!cr.ok) throw new Error(cj.error || ('HTTP ' + cr.status));
+    const rid = (cj.data && cj.data.request_id) || cj.request_id;
+    if(!rid) throw new Error('没有返回 request_id');
+    let ids = [];
+    for(let i = 0; i < 60; i++){
+      await new Promise(r => setTimeout(r, 5000));
+      const pr = await fetch('/api/music/progress?id=' + encodeURIComponent(rid), { headers: apiHeaders() });
+      const pj = await pr.json();
+      if(!pr.ok) throw new Error(pj.error || ('HTTP ' + pr.status));
+      const d = pj.data || {};
+      if(d.status === 'failed') throw new Error('生成失败（已自动退款）：' + (d.error_message || '未知原因'));
+      ids = (d.tasks || []).map(t => t.song_id).filter(Boolean);
+      if(ids.length) st.textContent = '已进入队列（' + ids.length + ' 首），正在生成…';
+      if((d.status === 'completed' || d.status === 'partial') && ids.length) break;
+    }
+    if(!ids.length) throw new Error('等待超时：任务可能仍在生成，去 suno-api.io 后台查看，别重复提交');
+    for(let i = 0; i < 60; i++){
+      const qr = await fetch('/api/music/query', {
+        method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ song_ids: ids.join(',') })
+      });
+      const qj = await qr.json();
+      if(!qr.ok) throw new Error(qj.error || ('HTTP ' + qr.status));
+      const songs = qj.songs || [];
+      const done = songs.filter(s => s.status === 'completed' && s.audio_url);
+      if(done.length){
+        renderSuno(done);
+        st.textContent = '生成完成，共 ' + done.length + ' 首 · 音频链接 7 天内有效，请及时下载';
+        return;
+      }
+      await new Promise(r => setTimeout(r, 8000));
+    }
+    throw new Error('等待音频超时，请稍后在 suno-api.io 后台查看');
+  }catch(e){
+    st.textContent = '生成失败：' + e.message;
+  }finally{
+    if(tick) clearInterval(tick);
+    sunoBusy = false;
+    btn.disabled = false;
+    syncOutSuno();
+    btn.textContent = oldBtn; outBtn.textContent = oldOut;
+    document.body.classList.remove('busy');
+  }
+};
+function buildLocal(){
+  const text = document.getElementById('text').value.trim();
+  if(text.length < 12){ document.getElementById('status').textContent = '文字太短，至少输入一句完整的话'; return; }
+  applyPlan(analyze(text), '本地词典');
+  saveHistory(text, '本地词典');
+  document.getElementById('status').textContent = '已生成，可播放';
+}
+let AI_MODEL = '', SERVICE_OK = false;
+async function buildAI(){
+  const text = document.getElementById('text').value.trim();
+  if(text.length < 12){ document.getElementById('status').textContent = '文字太短，至少输入一句完整的话'; return; }
+  if(!AI_MODEL){
+    if(SERVICE_OK){ openKeyModal(); document.getElementById('status').textContent = '请先在弹窗里填入 API Key，再点 AI 深度分析'; }
+    else buildLocal();
+    return;
+  }
+  stopAll();
+  const st = document.getElementById('status');
+  const ai = document.getElementById('ai'), mk = document.getElementById('make');
+  const outS = document.getElementById('outSuno'), sb = document.getElementById('sunoBtn');
+  const oldAi = ai.textContent;
+  const baseMsg = 'AI 正在通读全文并生成配乐描述词…（通常十几秒到一分钟；同一篇再次分析会走缓存，不再计费）';
+  const t0 = Date.now();
+  ai.textContent = '正在生成…';
+  ai.disabled = mk.disabled = outS.disabled = sb.disabled = true;
+  document.body.classList.add('busy');
+  st.textContent = baseMsg;
+  const tick = setInterval(() => {
+    st.textContent = baseMsg + ' 已等待 ' + Math.round((Date.now() - t0) / 1000) + ' 秒';
+  }, 1000);
+  try{
+    const r = await fetch('/api/analyze', {
+      method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ text: text })
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    if(!j.segments || j.segments.length < 1) throw new Error('返回片段不足');
+    applyPlan(j.segments.map(s => ({ text: s.text, v: s.v, a: s.a, music: s.music || '',
+      palette: s.palette || '', genre: s.genre || '', why: s.why || '',
+      primary: s.primary || null, secondary: s.secondary || [], surface: s.surface || '',
+      subtext: s.subtext || '', function: s.function || '', imagery: s.imagery || '' })),
+      'AI · ' + AI_MODEL, j.prompt || '', j.arc || null);
+    saveHistory(text, 'AI');
+    st.textContent = (j.cached ? '已命中缓存（同一篇文章不重复计费），' : 'AI 分析完成，') +
+      '共 ' + j.segments.length + ' 段，已附多层解读与音乐描述词，可播放、可追问';
+    if(document.body.classList.contains('demo-mode')) spotlightResult();
+  }catch(e){
+    applyPlan(analyze(text), '本地词典（AI 回退）');
+    saveHistory(text, '本地');
+    st.textContent = 'AI 调用失败，已回退本地词典：' + e.message;
+  }finally{
+    clearInterval(tick);
+    ai.textContent = oldAi;
+    ai.disabled = mk.disabled = sb.disabled = false;
+    syncOutSuno();
+    document.body.classList.remove('busy');
+  }
+}
+document.getElementById('make').onclick = buildLocal;
+document.getElementById('ai').onclick = buildAI;
+document.getElementById('outReport').onclick = () => document.getElementById('reportBtn').click();
+document.getElementById('outDesc').onclick = () => document.getElementById('saveDesc').click();
+document.getElementById('outCopy').onclick = () => document.getElementById('copyAll').click();
+document.getElementById('outSuno').onclick = () => {
+  if(!plan || !plan.prompt){
+    document.getElementById('status').textContent = '本地词典模式没有整首提示词，先点「AI 深度分析并生成」再走 Suno';
+    return;
+  }
+  document.getElementById('sunoBtn').click();
+};
+document.getElementById('play').onclick = () => play(0);
+document.getElementById('stop').onclick = () => { if(recording) finishRec(); stopAll(); };
+document.getElementById('rec').onclick = exportAudio;
+document.getElementById('text').addEventListener('keydown', e => {
+  if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); buildLocal(); }
+});
+/* ============ 历史记录（仅存本机浏览器；点击重新分析，同文走服务端缓存不再计费） ============ */
+const HIST_KEY = 'sonic_history_v1';
+function loadHistory(){
+  try{ const a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch(e){ return []; }
+}
+function saveHistory(text, src){
+  let a = loadHistory().filter(h => h.t !== text);
+  a.unshift({ t: text, s: src || '', ts: Date.now(), p: text.replace(/\s+/g, ' ').slice(0, 18) });
+  a = a.slice(0, 8);
+  try{ localStorage.setItem(HIST_KEY, JSON.stringify(a)); }catch(e){}
+  renderHistory();
+}
+function renderHistory(){
+  const box = document.getElementById('hist');
+  const a = loadHistory();
+  if(!a.length){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  box.innerHTML = '<span>最近分析：</span>' + a.map((h, i) =>
+    '<button class="hist-btn" data-i="' + i + '" title="点击载入并重新分析（同一篇文章命中缓存，不计费）">' +
+    String(h.p || '').replace(/[<>&"]/g, esc) + '…</button>').join('');
+  box.querySelectorAll('.hist-btn').forEach(b => {
+    b.onclick = () => {
+      const h = loadHistory()[+b.dataset.i];
+      if(!h) return;
+      document.getElementById('text').value = h.t;
+      buildAI();
+    };
+  });
+}
+/* ============ 对位声部开关：播放中切换则从当前位置重排 ============ */
+document.getElementById('counterOn').onchange = () => {
+  if(playing && plan){
+    const t = curT;
+    stopAll();
+    play(Math.max(0, t));
+  }
+};
+/* ============ 导出解读报告（自包含 HTML，可打印/分享） ============ */
+function buildReportHtml(){
+  if(!plan || !plan.segs.length) return '';
+  const e2 = s => String(s == null ? '' : s).replace(/[<>&]/g, esc);
+  const arc = plan.arc || {};
+  const W = 860, H = 190, padL = 20, padR = 16, padT = 16, padB = 26;
+  const X = t => padL + (t / plan.dur) * (W - padL - padR);
+  const Yv = v => padT + (1 - (v + 1) / 2) * (H - padT - padB);
+  const Ya = a => padT + (1 - a) * (H - padT - padB);
+  let ptsV = '', ptsA = '', marks = '';
+  plan.segs.forEach(s => {
+    const yv = Yv(s.v).toFixed(1), ya = Ya(s.a).toFixed(1);
+    ptsV += X(s.t0).toFixed(1) + ',' + yv + ' ' + X(s.t1).toFixed(1) + ',' + yv + ' ';
+    ptsA += X(s.t0).toFixed(1) + ',' + ya + ' ' + X(s.t1).toFixed(1) + ',' + ya + ' ';
+    marks += '<line x1="' + X(s.t0).toFixed(1) + '" y1="' + padT + '" x2="' + X(s.t0).toFixed(1) + '" y2="' + (H - padB) + '" stroke="#e3e7ee" stroke-width="1"/>';
+  });
+  const turns = (arc.turns || []).map(Number), climax = Number(arc.climax || 0);
+  const segHtml = plan.segs.map((s, i) => {
+    const chips = [];
+    if(s.primary) chips.push('<span class="c1">主导 · ' + e2(s.primary.word) + '</span>');
+    (s.secondary || []).forEach(w => chips.push('<span class="c2">并存 · ' + e2(w.word) + '</span>'));
+    const rows = [];
+    if(s.surface) rows.push('<b>表层</b>' + e2(s.surface));
+    if(s.subtext && s.subtext !== '无') rows.push('<b>潜层</b>' + e2(s.subtext));
+    if(s.function) rows.push('<b>功能</b>' + e2(s.function));
+    if(s.imagery) rows.push('<b>意象</b>' + e2(s.imagery));
+    if(s.palette || s.genre) rows.push('<b>配器与风格</b>' + e2((PAL_LABEL[s.palette] || '—') + (s.genre ? ' · ' + s.genre : '') + (s.why ? '（' + s.why + '）' : '')));
+    if(s.music) rows.push('<b>配乐词</b><span class="en">' + e2(s.music) + '</span>');
+    const mark = (i + 1 === climax ? '高潮 ' : '') + (turns.indexOf(i + 1) >= 0 ? '转折 ' : '');
+    return '<div class="seg"><div class="hd"><span class="no">' + (i + 1) + '</span>' + chips.join('') +
+      '<span class="va">' + (mark ? '<em>' + mark + '</em>' : '') + '明暗 ' + Math.round(s.v * 50 + 50) +
+      ' · 强度 ' + Math.round(s.a * 100) + '</span></div>' +
+      '<div class="tx">' + e2(s.text) + '</div>' + rows.map(r => '<div class="row">' + r + '</div>').join('') + '</div>';
+  }).join('');
+  const arcTxt = [];
+  if(arc.type) arcTxt.push('弧线类型：' + e2(arc.type));
+  if(turns.length) arcTxt.push('转折点：第 ' + turns.join('、') + ' 段');
+  if(climax) arcTxt.push('高潮：第 ' + climax + ' 段');
+  if(arc.ending) arcTxt.push('余韵：' + e2(arc.ending));
+  return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>文声 · 解读报告</title><style>' +
+    'body{font:14px/1.8 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:#22262e;max-width:900px;margin:26px auto;padding:0 18px;background:#fafbfc}' +
+    'h1{font-size:22px;margin:0 0 4px}.meta{color:#7a8294;font-size:12.5px;margin-bottom:18px}' +
+    '.arc{background:#f1f4f9;border-radius:8px;padding:10px 14px;margin-bottom:18px;font-size:13.5px}' +
+    '.chart{background:#fff;border:1px solid #e3e7ee;border-radius:8px;padding:8px 6px;margin-bottom:20px}' +
+    '.seg{border:1px solid #e3e7ee;border-radius:8px;padding:12px 14px;margin-bottom:12px;background:#fff;break-inside:avoid}' +
+    '.seg .no{display:inline-block;min-width:22px;color:#8a93a6;font-weight:600}.seg .hd{margin-bottom:6px}' +
+    '.seg .tx{color:#111;margin-bottom:6px}.seg .row{font-size:13px;color:#333;margin-top:3px}' +
+    '.seg .row b{color:#7a8294;font-weight:600;margin-right:8px}.seg .en{font-family:Consolas,monospace;font-size:12px;color:#334}' +
+    'span.c1{display:inline-block;padding:1px 9px;border-radius:20px;background:#e8f6ef;color:#1c7c54;font-size:12px;margin-right:5px}' +
+    'span.c2{display:inline-block;padding:1px 9px;border-radius:20px;background:#eef1fb;color:#4a5fae;font-size:12px;margin-right:5px}' +
+    '.va{float:right;color:#8a93a6;font-size:12px}.va em{font-style:normal;color:#d97a3a;margin-right:6px}' +
+    '</style></head><body>' +
+    '<h1>文声 · 文章情绪解读报告</h1>' +
+    '<div class="meta">生成时间 ' + e2(new Date().toLocaleString('zh-CN')) + ' · 来源 ' + e2(plan.source || '-') +
+    ' · ' + plan.segs.length + ' 段 · 配乐时长约 ' + Math.round(plan.dur) + ' 秒</div>' +
+    '<div class="arc">' + (arcTxt.length ? arcTxt.join(' ｜ ') : '（暂无弧线总结）') + '</div>' +
+    '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg">' +
+    '<line x1="' + padL + '" y1="' + (padT + (H - padT - padB) / 2).toFixed(1) + '" x2="' + (W - padR) + '" y2="' +
+    (padT + (H - padT - padB) / 2).toFixed(1) + '" stroke="#dfe3ea" stroke-dasharray="4 4"/>' + marks +
+    '<polyline fill="none" stroke="#6f8ff7" stroke-width="2.4" points="' + ptsV.trim() + '"/>' +
+    '<polyline fill="none" stroke="#ff9f5a" stroke-width="1.8" stroke-dasharray="5 3" points="' + ptsA.trim() + '"/>' +
+    '<text x="' + padL + '" y="' + (H - 6) + '" font-size="11" fill="#8a93a6">蓝：情感明暗（上亮下暗）　橙虚线：情绪强度</text>' +
+    '</svg></div>' + segHtml +
+    '<div style="color:#7a8294;font-size:12.5px;margin-top:16px">整首音乐总提示（可粘贴给 Suno / MusicGen）：<br>' +
+    '<span class="en">' + e2(plan.prompt || '（无）') + '</span></div>' +
+    '</body></html>';
+}
+document.getElementById('reportBtn').onclick = () => {
+  const html = buildReportHtml();
+  if(!html) return;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '文声-解读报告.html';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+renderHistory();
+/* ============ 自我成长：情绪数据库 ============ */
+let growTimer = null;
+function mergeLearned(lex){
+  let n = 0;
+  (lex || []).forEach(e => {
+    const w = e.w;
+    if(!w || w.length < 2) return;
+    if(POS[w] != null || NEG[w] != null || HIGH[w] != null || CALM[w] != null) return;
+    const v = Number(e.v), a = Number(e.a);
+    if(v >= 62) POS[w] = +(1.2 + (v - 62) / 38 * 1.3).toFixed(2);
+    else if(v <= 38) NEG[w] = +(1.2 + (38 - v) / 38 * 1.3).toFixed(2);
+    if(a >= 62) HIGH[w] = +(1 + (a - 62) / 38 * 1.6).toFixed(2);
+    else if(a <= 38) CALM[w] = +(1 + (38 - a) / 38 * 1.0).toFixed(2);
+    n++;
+  });
+  return n;
+}
+function renderDb(j){
+  const st = j.stats || {};
+  const lex = j.lexicon || [];
+  document.getElementById('dbStats').innerHTML =
+    '已成长 <b>' + (st.rounds || 0) + '</b> 轮 · 累计分析样本 <b>' + (st.samples || 0) + '</b> 首' +
+    ' · 两侧一致入库 <b>' + (st.kept || 0) + '</b> · 分歧记录 <b>' + (st.conflicts || 0) + '</b>' +
+    ' · 情绪词 <b>' + lex.length + '</b> 个' + (st.last_run ? ' · 最近 ' + st.last_run : '');
+  const top = lex.slice(0, 40).map(e => '<span title="明暗 ' + Math.round(e.v) + ' / 强度 ' + Math.round(e.a) +
+    ' · 命中 ' + (e.hits || 0) + ' 次">' + String(e.w).replace(/[<>&]/g, esc) + '</span>').join('');
+  document.getElementById('dbLex').innerHTML = top
+    ? '<div class="hint" style="margin-bottom:5px">已学到的中文情绪词（悬停看坐标；本地词典分析会自动用上）</div>' + top : '';
+  const names = { dark_intense: '偏暗·激烈', dark_calm: '偏暗·平静', mid_intense: '中性·激烈',
+                  mid_calm: '中性·平静', bright_intense: '偏亮·激烈', bright_calm: '偏亮·平静' };
+  const bk = j.buckets || {};
+  const cov = ['dark_intense', 'dark_calm', 'mid_intense', 'mid_calm', 'bright_intense', 'bright_calm'].map(k => {
+    const n = (bk[k] && bk[k].n) || 0;
+    return '<span class="bk' + (n === 0 ? ' zero' : '') + '">' + names[k] + ' <b>' + n + '</b></span>';
+  }).join('');
+  document.getElementById('dbCov').innerHTML = '<span class="hint">情绪区间覆盖（每格目标 ≥15 条）：</span>' + cov;
+  return lex;
+}
+async function loadDb(){
+  try{
+    const r = await fetch('/api/db');
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    const lex = renderDb(j);
+    const n = mergeLearned(lex);
+    if(n) document.getElementById('dbStats').innerHTML += ' · 本地词典已并入 <b>' + n + '</b> 个';
+    return j;
+  }catch(e){
+    document.getElementById('dbStats').textContent = '读取情绪数据库失败：' + e.message;
+  }
+}
+async function pollGrow(){
+  const btn = document.getElementById('growBtn'), log = document.getElementById('growLog');
+  try{
+    const r = await fetch('/api/grow/status');
+    const j = await r.json();
+    log.style.display = '';
+    log.textContent = (j.log && j.log.length ? j.log.join('\n') : '准备中…');
+    log.scrollTop = log.scrollHeight;
+    if(j.running){
+      btn.disabled = true;
+      btn.textContent = (j.phase || '成长中') + (j.total ? '（' + j.done + '/' + j.total + '）' : '…');
+      growTimer = setTimeout(pollGrow, 2000);
+      return;
+    }
+    btn.disabled = !AI_MODEL;
+    btn.textContent = '开始一轮成长';
+    if(j.result){ log.textContent += '\n' + j.result; log.scrollTop = log.scrollHeight; }
+    loadDb();
+  }catch(e){
+    btn.disabled = !AI_MODEL;
+    btn.textContent = '开始一轮成长';
+  }
+}
+document.getElementById('growBtn').onclick = async () => {
+  const btn = document.getElementById('growBtn'), log = document.getElementById('growLog');
+  const n = Math.max(5, Math.min(150, parseInt(document.getElementById('growN').value, 10) || 24));
+  btn.disabled = true;
+  log.style.display = '';
+  log.textContent = '正在启动…';
+  try{
+    const r = await fetch('/api/grow/start', {
+      method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ maxSongs: n })
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    clearTimeout(growTimer);
+    pollGrow();
+  }catch(e){
+    log.textContent = '启动失败：' + e.message;
+    btn.disabled = false;
+  }
+};
+/* ============ API Key 弹窗 + 连接状态 ============ */
+function openKeyModal(){
+  const c = loadCfg();
+  document.getElementById('keyLlm').value = c.llmKey || '';
+  document.getElementById('keyBase').value = c.base || '';
+  document.getElementById('keyModel').value = c.model || '';
+  document.getElementById('keySuno').value = c.sunoKey || '';
+  document.getElementById('keyMsg').textContent = '';
+  document.getElementById('keyModal').style.display = '';
+}
+document.getElementById('keyBtn').onclick = openKeyModal;
+document.getElementById('keyClose').onclick = () => { document.getElementById('keyModal').style.display = 'none'; };
+document.getElementById('keyModal').onclick = e => {
+  if(e.target.id === 'keyModal') document.getElementById('keyModal').style.display = 'none';
+};
+document.getElementById('keyClear').onclick = () => {
+  saveCfg({});
+  ['keyLlm', 'keyBase', 'keyModel', 'keySuno'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('keyMsg').textContent = '已清除本机保存的 Key';
+  refreshHealth();
+};
+document.getElementById('keySave').onclick = async () => {
+  const cfg = {
+    llmKey: document.getElementById('keyLlm').value.trim(),
+    base: document.getElementById('keyBase').value.trim().replace(/\/+$/, ''),
+    model: document.getElementById('keyModel').value.trim(),
+    sunoKey: document.getElementById('keySuno').value.trim()
+  };
+  saveCfg(cfg);
+  const msg = document.getElementById('keyMsg'), btn = document.getElementById('keySave');
+  if(!cfg.llmKey){ msg.textContent = '请先填入大模型 API Key'; refreshHealth(); return; }
+  btn.disabled = true;
+  msg.textContent = '正在测试连接…';
+  try{
+    const r = await fetch('/api/test-key', { method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }), body: '{}' });
+    const j = await r.json();
+    if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    msg.textContent = '连接成功（' + j.model + '，' + j.ms + 'ms）';
+    refreshHealth();
+    if(OWN_KEY_DEMO) setTimeout(() => { document.getElementById('keyModal').style.display = 'none'; }, 700);
+  }catch(e){
+    msg.textContent = '测试失败：' + e.message;
+  }finally{ btn.disabled = false; }
+};
+function refreshHealth(){
+  const mode = document.getElementById('mode');
+  if(location.protocol === 'file:'){
+    mode.textContent = '当前是直接打开的本地文件：仅词典模式可用。要用 AI 分析，请运行「启动文声.bat」。';
+    document.getElementById('dbStats').textContent = '本地文件模式读不到情绪数据库，请运行「启动文声.bat」。';
+    return;
+  }
+  fetch('/api/health', { headers: apiHeaders() }).then(r => r.json()).then(j => {
+    SERVICE_OK = true;
+    const cfg = loadCfg();
+    if(j.ok && j.hasKey){
+      const shortModel = String(j.model || '').split('/').pop();
+      AI_MODEL = shortModel || 'AI';
+      SUNO_READY = !!j.hasSuno;
+      document.getElementById('ai').disabled = false;
+      document.getElementById('growBtn').disabled = false;
+      mode.textContent = '已连接 ' + j.model + '（' + (cfg.llmKey ? '使用你填入的 Key' : '使用本机已配置 Key') +
+        '）：AI 会读懂反讽、克制和通感，情绪曲线比词典准得多。' +
+        (SUNO_READY ? 'Suno 成品生成已就绪（' + (j.sunoModel || '') + '）。' : '');
+      if(document.body.classList.contains('demo-mode')){
+        mode.textContent = '已就绪：AI 深度分析 · 浏览器实时合成配乐' +
+          (SUNO_READY ? ' · Suno 成品生成（' + (j.sunoModel || 'suno') + '）' : '');
+      }
+    }else{
+      AI_MODEL = '';
+      SUNO_READY = false;
+      document.getElementById('ai').disabled = false;
+      document.getElementById('growBtn').disabled = true;
+      mode.textContent = OWN_KEY_DEMO
+        ? '请先点右上角「接入自己的 API Key」填入贵司的大模型 API Key；测试通过后即可一键演示。'
+        : '未配置大模型 API Key：点右上角「API Key 设置」填入即可开始 AI 深度分析；本地词典模式可直接使用。';
+    }
+    syncOutSuno();
+    loadDb();
+  }).catch(() => {
+    SERVICE_OK = false;
+    SUNO_READY = false;
+    syncOutSuno();
+    mode.textContent = '没连上本地服务：词典模式可用，AI 分析需要运行「启动文声.bat」。';
+    document.getElementById('dbStats').textContent = '本地服务未运行，无法读取情绪数据库。';
+  });
+}
+refreshHealth();
+/* ============ 演示模式：隐藏 Key 设置/技术面板/本地词典，示例变成一键 AI 演示 ============ */
+(function initDemoMode(){
+  const on = (localStorage.getItem('sonic_demo_mode') === '1') || OWN_KEY_DEMO;
+  const b = document.getElementById('demoToggle');
+  if(OWN_KEY_DEMO){
+    document.body.classList.add('own-key-demo');
+    const kb = document.getElementById('keyBtn');
+    if(kb) kb.textContent = '接入自己的 API Key';
+    const kt = document.getElementById('keyTitle');
+    if(kt) kt.textContent = '接入贵司的 API Key';
+    const intro = document.getElementById('keyIntro');
+    if(intro) intro.textContent = '这是自带 Key 的演示版：填入贵司自己的大模型 API Key 即可开始。Key 只保存在当前浏览器（localStorage），随请求发给本机服务，不写入项目文件、不上传第三方；点「关闭」可以先浏览界面。';
+  }
+  function paintDemo(isOn){
+    document.body.classList.toggle('demo-mode', isOn);
+    b.textContent = isOn ? '退出演示模式' : '演示模式';
+    b.classList.toggle('primary', isOn);
+    document.querySelectorAll('.chip[data-s]').forEach(c => {
+      const lb = c.dataset.label || c.textContent.trim();
+      c.dataset.label = lb;
+      c.textContent = isOn ? '▶ 一键演示：' + lb : lb;
+    });
+  }
+  paintDemo(on);
+  b.onclick = () => {
+    const next = !document.body.classList.contains('demo-mode');
+    paintDemo(next);
+    if(next) window.scrollTo({ top: 0, behavior: 'smooth' });
+    try{ localStorage.setItem('sonic_demo_mode', next ? '1' : '0'); }catch(e){}
+  };
+})();
+if(OWN_KEY_DEMO && !loadCfg().llmKey) setTimeout(openKeyModal, 300);
+/* ============ 三个不同情绪的示例文章，方便现场演示 ============ */
+const SAMPLES = [
+  '凌晨四点，病房走廊的灯还亮着。母亲靠在椅背上睡着了，呼吸很轻，像怕惊动什么。' +
+  '他站在窗前，看着外面一整片没有星星的黑。' +
+  '医生说的那些词他一个都没记住，只记得“再等等”。' +
+  '天快亮的时候，东边终于裂开一道灰白。' +
+  '母亲忽然醒了，问他几点了，声音哑得厉害。' +
+  '他说，快了。' +
+  '七点二十分，门开了。' +
+  '护士摘下口罩，笑了一下。' +
+  '阳光从走廊尽头猛地涌进来，把整排长椅都照得发烫。' +
+  '他忽然蹲在地上，哭得像个孩子，而窗外的天已经全亮了。',
+  '雨停在三更。老宅的木门自己开了一条缝，风从缝里挤进来，带着一股旧纸和霉味。' +
+  '他举着手机往楼上照，手电的光扫过墙上那一排黑白照片——每一张的脸都被剪刀挖掉了。' +
+  '楼梯第七级踩下去，发出一声闷响。他停住，屏住呼吸。' +
+  '楼上也有东西停住了。' +
+  '隔了两秒，那脚步声又响起来，不紧不慢，一级一级往下走。' +
+  '他把手机按灭，整个人贴进墙角的阴影里。' +
+  '一只手从楼梯拐角伸出来，指间捏着半张泛黄的信纸，上面是母亲的字迹：别回头。' +
+  '身后的呼吸声，贴着他的后颈，热得发烫。',
+  '雨下了整夜。悦来客栈的灯只剩最后一盏，掌柜趴在柜台上打盹，酒坛子空了一半。' +
+  '二楼西厢的门虚掩着，风一过，门轴吱呀一声。' +
+  '那人坐在桌边，把那柄断剑横在膝上，用一块旧布慢慢擦。剑身缺了三寸，缺口处早被摩挲得发亮。' +
+  '窗外更夫的梆子敲过三更，他忽然停了手，侧耳听了很久——' +
+  '巷子深处，有一匹快马正在逼近。'
+];
+// 演示模式下三篇示例变成「一键 AI 演示」：点击后自动填文并触发 AI 分析，省去讲解时的等待操作
+function spotlightResult(){
+  const card = document.getElementById('cv').closest('.card');
+  if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const p = document.getElementById('play');
+  if(p){ p.classList.remove('demo-glow'); void p.offsetWidth; p.classList.add('demo-glow'); setTimeout(() => p.classList.remove('demo-glow'), 4200); }
+}
+document.querySelectorAll('.chip[data-s]').forEach(b => {
+  if(!b.dataset.label) b.dataset.label = b.textContent.trim();
+  b.onclick = () => {
+    const i = +b.dataset.s;
+    if(!SAMPLES[i]) return;
+    document.getElementById('text').value = SAMPLES[i];
+    if(document.body.classList.contains('demo-mode')) buildAI();
+    else buildLocal();
+  };
+});
+window.addEventListener('resize', () => { if(plan) draw(); });
+fitCanvas();
+
+</script>
+</body>
+</html>
