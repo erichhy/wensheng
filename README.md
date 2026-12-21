@@ -65,6 +65,8 @@ python sonic_server.py
 
 - 页面右上角「演示模式」：隐藏技术面板和本地词典入口，三个示例变成一键 AI 演示
 - 在链接后加 `#demo=1`：进入「自带 Key 演示版」，页面不内置任何 Key，打开即弹窗要求填入使用者自己的 Key，服务端只认请求里带的 Key，不会回退到本机环境变量
+- 在链接后加 `#demo=try`（或部署到非 localhost 的静态托管）：进入「在线体验版」，不接后端、不填 Key，情绪分析用内置词典，配乐由 Web Audio 实时合成；AI 深度分析与 Suno 成品需本地运行
+- 在线体验：<https://37r46aytc8ol5co8ds2.traesite.cn>
 
 ## 目录结构
 

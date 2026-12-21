@@ -87,6 +87,11 @@
   .demo-guide .ds{font-size:12.5px;color:#c3cde0;display:inline-flex;align-items:center;gap:5px}
   .demo-guide .ds b{display:inline-flex;width:18px;height:18px;border-radius:50%;background:#2f4a7a;color:#dce8ff;font-size:11px;align-items:center;justify-content:center}
   body.demo-mode .chip{border-color:#3d5a8c;color:#cfe0ff;background:#1a2942}
+  body.try-demo #keyBtn, body.try-demo #demoToggle, body.try-demo #grow, body.try-demo #ai,
+  body.try-demo #kbdHint, body.try-demo #outSuno, body.try-demo #outSunoHint{display:none!important}
+  body.try-demo .demo-guide{display:none!important}
+  body.try-demo #make{background:#2f6df0;border-color:#2f6df0;color:#fff;font-weight:600}
+  body.try-demo .chip{border-color:#3d5a8c;color:#cfe0ff;background:#1a2942}
   @keyframes playglow{0%,100%{box-shadow:0 0 0 0 rgba(143,180,255,.55)}50%{box-shadow:0 0 0 8px rgba(143,180,255,0)}}
   #play.demo-glow{animation:playglow 1.2s ease-out 3;border-color:#6f9bff}
   .modal-mask{position:fixed;inset:0;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
@@ -239,6 +244,7 @@ function loadCfg(){
 }
 function saveCfg(o){ try{ localStorage.setItem(KEY_CFG, JSON.stringify(o || {})); }catch(e){} }
 var OWN_KEY_DEMO = false;
+var TRY_DEMO = false; /* 在线体验版（纯静态部署）：不接后端、不填 Key，词典分析 + 浏览器实时合成 */
 /* 支持用链接直接带入 Key：.../#key=sk-xxx&base=...&model=...&suno=...
    也支持 #demo=1：进入「自带 Key 演示版」，页面不内置任何 Key，必须由使用者填入自己的 Key
    放在 # 后面不会随 HTTP 请求发给服务器；读取后立刻从地址栏抹掉，只留在本机浏览器 */
@@ -252,6 +258,10 @@ var OWN_KEY_DEMO = false;
       OWN_KEY_DEMO = true;
       try{ sessionStorage.setItem('sonic_own_key_demo', '1'); }catch(e){}
     }
+    if(demo === 'try' || demo === 'online'){
+      TRY_DEMO = true;
+      try{ sessionStorage.setItem('sonic_try_demo', '1'); }catch(e){}
+    }
     const key = (p.get('key') || p.get('llmKey') || '').trim();
     const base = (p.get('base') || '').trim();
     const model = (p.get('model') || '').trim();
@@ -264,11 +274,14 @@ var OWN_KEY_DEMO = false;
       if(suno) c.sunoKey = suno;
       saveCfg(c);
     }
-    if(OWN_KEY_DEMO || key || base || model || suno) history.replaceState(null, '', location.pathname);
+    if(OWN_KEY_DEMO || TRY_DEMO || key || base || model || suno) history.replaceState(null, '', location.pathname);
   }catch(e){}
 })();
 if(!OWN_KEY_DEMO){
   try{ OWN_KEY_DEMO = sessionStorage.getItem('sonic_own_key_demo') === '1'; }catch(e){}
+}
+if(!TRY_DEMO){
+  try{ TRY_DEMO = sessionStorage.getItem('sonic_try_demo') === '1'; }catch(e){}
 }
 function apiHeaders(extra){
   const c = loadCfg(), h = Object.assign({}, extra || {});
@@ -1118,6 +1131,7 @@ let AI_MODEL = '', SERVICE_OK = false;
 async function buildAI(){
   const text = document.getElementById('text').value.trim();
   if(text.length < 12){ document.getElementById('status').textContent = '文字太短，至少输入一句完整的话'; return; }
+  if(TRY_DEMO){ buildLocal(); return; }
   if(!AI_MODEL){
     if(SERVICE_OK){ openKeyModal(); document.getElementById('status').textContent = '请先在弹窗里填入 API Key，再点 AI 深度分析'; }
     else buildLocal();
@@ -1445,6 +1459,10 @@ function refreshHealth(){
     document.getElementById('dbStats').textContent = '本地文件模式读不到情绪数据库，请运行「启动文声.bat」。';
     return;
   }
+  if(TRY_DEMO){
+    enterTryDemo();
+    return;
+  }
   fetch('/api/health', { headers: apiHeaders() }).then(r => r.json()).then(j => {
     SERVICE_OK = true;
     const cfg = loadCfg();
@@ -1476,6 +1494,7 @@ function refreshHealth(){
     SERVICE_OK = false;
     SUNO_READY = false;
     syncOutSuno();
+    if(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){ enterTryDemo(); return; }
     mode.textContent = '没连上本地服务：词典模式可用，AI 分析需要运行「启动文声.bat」。';
     document.getElementById('dbStats').textContent = '本地服务未运行，无法读取情绪数据库。';
   });
@@ -1483,7 +1502,7 @@ function refreshHealth(){
 refreshHealth();
 /* ============ 演示模式：隐藏 Key 设置/技术面板/本地词典，示例变成一键 AI 演示 ============ */
 (function initDemoMode(){
-  const on = (localStorage.getItem('sonic_demo_mode') === '1') || OWN_KEY_DEMO;
+  const on = ((localStorage.getItem('sonic_demo_mode') === '1') || OWN_KEY_DEMO) && !TRY_DEMO;
   const b = document.getElementById('demoToggle');
   if(OWN_KEY_DEMO){
     document.body.classList.add('own-key-demo');
@@ -1513,6 +1532,21 @@ refreshHealth();
   };
 })();
 if(OWN_KEY_DEMO && !loadCfg().llmKey) setTimeout(openKeyModal, 300);
+function enterTryDemo(){
+  TRY_DEMO = true;
+  SERVICE_OK = false;
+  SUNO_READY = false;
+  try{ sessionStorage.setItem('sonic_try_demo', '1'); }catch(e){}
+  document.body.classList.add('try-demo');
+  const mk = document.getElementById('make');
+  if(mk) mk.textContent = '▶ 生成情绪配乐';
+  const pl = document.getElementById('privacyLine');
+  if(pl) pl.textContent = '在线体验版：无需填写 Key，正文不出浏览器；情绪分析使用内置词典，配乐由 Web Audio 实时合成。AI 深度分析与 Suno 成品生成需在本地运行开源版。';
+  const md = document.getElementById('mode');
+  if(md) md.textContent = '在线体验版：点「生成情绪配乐」，或直接点上面三篇示例。情绪分析用内置词典，配乐由浏览器实时合成，无需 Key。';
+  syncOutSuno();
+}
+if(TRY_DEMO) enterTryDemo();
 /* ============ 三个不同情绪的示例文章，方便现场演示 ============ */
 const SAMPLES = [
   '凌晨四点，病房走廊的灯还亮着。母亲靠在椅背上睡着了，呼吸很轻，像怕惊动什么。' +
@@ -1552,7 +1586,8 @@ document.querySelectorAll('.chip[data-s]').forEach(b => {
     const i = +b.dataset.s;
     if(!SAMPLES[i]) return;
     document.getElementById('text').value = SAMPLES[i];
-    if(document.body.classList.contains('demo-mode')) buildAI();
+    if(TRY_DEMO) buildLocal();
+    else if(document.body.classList.contains('demo-mode')) buildAI();
     else buildLocal();
   };
 });
