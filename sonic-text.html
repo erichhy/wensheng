@@ -139,7 +139,7 @@
       </div>
       <div class="hint" id="hist" style="margin-top:9px;display:none"></div>
       <div class="hint" id="mode" style="margin-top:10px">正在检测本地服务…</div>
-      <div class="hint" style="margin-top:6px">音乐由情绪曲线实时合成：偏亮用大调五声，偏暗转小调五声；越激烈速度越快、音越密；并按描述词里的乐器与速度切换钢琴 / 吉他 / 弦乐 / 律动电子 / 民乐 / 轻快日常六套音色模板。</div>
+      <div class="hint" style="margin-top:6px">音乐由情绪曲线实时合成：偏亮用大调五声，偏暗转小调五声；越激烈速度越快、音越密；并按描述词里的乐器与速度切换钢琴 / 吉他 / 弦乐 / 律动电子 / 民乐 / 轻快日常六套音色模板；全程走混响 + 立体声延迟 + 软失真效果链，「轻快日常」还带合成放克吉他、合成贝斯、口哨与气泡音。</div>
     </div>
     <div class="card">
       <canvas id="cv"></canvas>
@@ -453,12 +453,13 @@ function buildPlan(moods){
         const uke = chord.map(f => f + 12);
         const strums = [[0, 1], [0.5, 0.5], [1.5, 0.55], [2, 1], [2.5, 0.5], [3.5, 0.55]];
         strums.forEach(([pos, vel]) => {
-          uke.forEach((f, k) => plan.events.push({ t: tb + pos * beat + k * 0.01, kind: 'pluck', freq: mtof(f),
-            dur: pos % 1 === 0 ? 0.26 : 0.13, gain: cg * vel * 0.8, type: 'triangle', wet, mellow: true }));
+          uke.forEach((f, k) => plan.events.push({ t: tb + pos * beat + k * 0.01, kind: 'funk', freq: mtof(f),
+            dur: pos % 1 === 0 ? 0.24 : 0.12, gain: cg * vel * 0.8, wet,
+            pan: (k - (uke.length - 1) / 2) * 0.16, delay: 0.06 }));
         });
         [0.75, 1.75, 2.75, 3.25].forEach(pos => {
-          uke.slice(0, 2).forEach((f, k) => plan.events.push({ t: tb + pos * beat + k * 0.008, kind: 'pluck', freq: mtof(f),
-            dur: 0.085, gain: cg * 0.62, type: 'triangle', wet: 0.16, mellow: true }));
+          uke.slice(0, 2).forEach((f, k) => plan.events.push({ t: tb + pos * beat + k * 0.008, kind: 'funk', freq: mtof(f),
+            dur: 0.085, gain: cg * 0.62, wet: 0.14, muted: true, pan: k ? 0.22 : -0.22 }));
         });
       }else if(pal === 'piano'){
         const cg = (0.032 + m.a * 0.028) * (isIntro ? 0.9 : isOutro ? 0.92 : isClimax ? 1.15 : 1);
@@ -500,8 +501,8 @@ function buildPlan(moods){
         // 轻快日常：根音-五度跳跃的短促贝斯，踩着反拍走
         const rootBass = root - 12 + scale7[deg];
         [[0, 0, 0.62], [1.5, 7, 0.34], [2.5, 0, 0.3], [3.5, 7, 0.28]].forEach(([pos, off, durB]) => {
-          plan.events.push({ t: tb + pos * beat, kind: 'bass', freq: mtof(rootBass + off),
-            dur: durB * beat, gain: bassGain * (isClimax ? 1.08 : 1), wet: wet * 0.3 });
+          plan.events.push({ t: tb + pos * beat, kind: 'sbass', freq: mtof(rootBass + off),
+            dur: durB * beat, gain: bassGain * (isClimax ? 1.08 : 1), wet: wet * 0.2 });
         });
       }else{
         plan.events.push({ t: tb, kind: 'bass', freq: mtof(root - 12 + scale7[deg]),
@@ -515,7 +516,7 @@ function buildPlan(moods){
         if(m.a >= 0.28 || !isIntro){
           [1, 3].forEach(pos => plan.events.push({ t: tb + pos * beat, kind: 'clap', gain: (0.1 + m.a * 0.05) * dg }));
         }
-        for(let h = 0; h < 8; h++) plan.events.push({ t: tb + h * beat / 2, kind: 'shaker', gain: (h % 2 ? 0.02 : 0.034) * dg });
+        for(let h = 0; h < 8; h++) plan.events.push({ t: tb + h * beat / 2, kind: 'shaker', gain: (h % 2 ? 0.02 : 0.034) * dg, pan: h % 2 ? 0.32 : -0.28 });
         if(bar === 3 && !isOutro) plan.events.push({ t: tb + 3.5 * beat, kind: 'clap', gain: (0.05 + m.a * 0.03) * dg });
       }else if(pal === 'synth' || pal === 'strings'){
         const kickTh = pal === 'synth' ? (isClimax ? 0.4 : 0.5) : (isClimax ? 0.62 : 0.76);
@@ -540,7 +541,7 @@ function buildPlan(moods){
       if(isTurn && bar === 0) plan.events.push({ t: tb, kind: isDaily ? 'mallet' : 'pluck', freq: mtof(root + 36 + pent[0]),
         dur: 1.1, gain: 0.062, type: 'sine', wet });
       if(isDaily){
-        // 轻快日常：马林巴/卡林巴音色的 1 小节主题循环，每两小节做一点上扬变奏，形成好记的「钩子」
+        // 轻快日常：马林巴/卡林巴音色的 1 小节主题循环，叠加口哨、气泡点缀和过门扫频
         const mg = (0.07 + m.a * 0.055) * (isIntro ? 0.88 : isClimax ? 1.08 : 1);
         for(let k = 0; k < 8; k++){
           const p = dailyMotif[k];
@@ -549,11 +550,28 @@ function buildPlan(moods){
           const oct = (bar === 3 && k >= 6) ? 12 : 0;
           const tn = tb + k * beat / 2;
           plan.events.push({ t: tn, kind: 'mallet', freq: mtof(root + 24 + pent[pi] + oct),
-            dur: Math.max(0.2, beat * 0.42), gain: mg, type: 'sine', wet: wet + 0.04 });
+            dur: Math.max(0.2, beat * 0.42), gain: mg, type: 'sine', wet: wet + 0.04, delay: 0.12 });
+          // 第二小节起，口哨在低八度轻轻跟唱，走延迟回声
+          if(bar >= 1 && k % 2 === 0){
+            plan.events.push({ t: tn, kind: 'whistle', freq: mtof(root + 12 + pent[pi] + oct),
+              dur: Math.max(0.16, beat * 0.36), gain: mg * 0.5, wet: wet + 0.08, delay: 0.28, pan: -0.18 });
+          }
           if(isClimax && (k === 0 || k === 4)){
             plan.events.push({ t: tn, kind: 'mallet', freq: mtof(root + 36 + pent[pi]),
-              dur: Math.max(0.18, beat * 0.35), gain: mg * 0.5, type: 'sine', wet: wet + 0.04 });
+              dur: Math.max(0.18, beat * 0.35), gain: mg * 0.5, type: 'sine', wet: wet + 0.04, delay: 0.16 });
           }
+        }
+        // 第 2、4 小节末尾加 3 个上滑气泡音，左右交替、走延迟
+        if(bar === 1 || bar === 3){
+          const bp = bar === 1 ? [0, 2, 4] : [4, 2, 1];
+          bp.forEach((bi, k) => plan.events.push({ t: tb + (3 + k * 0.25) * beat, kind: 'blip',
+            freq: mtof(root + 36 + pent[bi]), gain: 0.032 + m.a * 0.018, up: k === 2,
+            pan: k % 2 ? 0.4 : -0.4, delay: 0.38, wet: 0.24 }));
+        }
+        // 转折/高潮段开头来过门扫频，给合成感一个「咻」
+        if(bar === 0 && (isTurn || isClimax)){
+          plan.events.push({ t: Math.max(0.02, tb - 0.28), kind: 'sweep', dur: 0.42, from: 600, to: 5200,
+            gain: 0.045, pan: -0.2 });
         }
       }else{
         // 旋律：唤醒度 + 段落功能决定音符疏密
@@ -570,7 +588,8 @@ function buildPlan(moods){
             const oct = rand() < 0.18 ? 12 : 0;
             plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 24 + pent[idx] + oct),
               dur: Math.min(0.55, step * beat * 0.9), gain: (0.085 + m.a * 0.1) * (isClimax ? 1.1 : 1),
-              type: (pal === 'synth' && m.a > 0.7) ? 'square' : 'triangle', wet, mellow });
+              type: (pal === 'synth' && m.a > 0.7) ? 'square' : 'triangle', wet, mellow,
+              delay: (pal === 'synth' || pal === 'strings') ? 0.18 : 0.12 });
             // 高潮段：主旋律高八度叠一层，厚度加倍（钢琴/吉他克制一点）
             if(isClimax && m.a >= 0.6 && rand() < (mellow ? 0.32 : 0.5)){
               plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 36 + pent[idx] + oct),
@@ -589,7 +608,30 @@ function buildPlan(moods){
 /* ============ 3. 音频引擎 ============ */
 let ctx = null, master = null, streamDest = null, active = [], plan = null;
 let playing = false, startAt = 0, offsetAt = 0, curT = 0, raf = 0, rec = null, recChunks = [], recording = false;
-let noiseBuf = null, reverb = null;
+let noiseBuf = null, reverb = null, delayL = null, delayR = null, delayIn = null;
+const DRIVE_CURVES = {};
+function driveCurve(k){
+  if(DRIVE_CURVES[k]) return DRIVE_CURVES[k];
+  const n = 1024, curve = new Float32Array(n), norm = Math.tanh(k) || 1;
+  for(let i = 0; i < n; i++){
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(k * x) / norm;
+  }
+  DRIVE_CURVES[k] = curve;
+  return curve;
+}
+function makeDrive(k){
+  if(!ctx || !ctx.createWaveShaper) return null;
+  const ws = ctx.createWaveShaper();
+  ws.curve = driveCurve(k); ws.oversample = '2x';
+  return ws;
+}
+function panOut(node, pan){
+  if(!pan || !ctx.createStereoPanner) return node;
+  const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
+  node.connect(p);
+  return p;
+}
 
 function makeIR(sec, decay){
   const len = Math.floor(ctx.sampleRate * sec);
@@ -618,17 +660,43 @@ function initAudio(){
   const revHp = ctx.createBiquadFilter(); revHp.type = 'highpass'; revHp.frequency.value = 180;
   const revOut = ctx.createGain(); revOut.gain.value = 0.62;
   reverb.connect(revHp); revHp.connect(revOut); revOut.connect(master);
+  // 立体声延迟效果器：左右不同延迟 + 交叉反馈 + 低通阻尼，给合成器音色加回声和空间
+  delayIn = ctx.createGain(); delayIn.gain.value = 1;
+  delayL = ctx.createDelay(1.5); delayR = ctx.createDelay(1.5);
+  delayL.delayTime.value = 0.28; delayR.delayTime.value = 0.42;
+  const fbL = ctx.createGain(), fbR = ctx.createGain();
+  fbL.gain.value = 0.34; fbR.gain.value = 0.34;
+  const dampL = ctx.createBiquadFilter(), dampR = ctx.createBiquadFilter();
+  dampL.type = 'lowpass'; dampR.type = 'lowpass';
+  dampL.frequency.value = 2400; dampR.frequency.value = 2400;
+  delayIn.connect(delayL); delayIn.connect(delayR);
+  delayL.connect(dampL); dampL.connect(fbL); fbL.connect(delayR);
+  delayR.connect(dampR); dampR.connect(fbR); fbR.connect(delayL);
+  const dOut = ctx.createGain(); dOut.gain.value = 0.55;
+  dampL.connect(dOut); dampR.connect(dOut);
+  if(ctx.createStereoPanner){
+    const pL = ctx.createStereoPanner(), pR = ctx.createStereoPanner();
+    pL.pan.value = -0.65; pR.pan.value = 0.65;
+    dOut.connect(pL); pL.connect(master);
+    dOut.connect(pR); pR.connect(master);
+  }else{
+    dOut.connect(master);
+  }
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return ctx;
 }
-// 干声进主总线，按 wet 比例再送一路到混响
-function route(node, wet){
+// 干声进主总线，按 wet 比例再送一路到混响，按 delaySend 送一路到立体声延迟
+function route(node, wet, delaySend){
   node.connect(master);
   if(reverb && wet > 0){
     const w = ctx.createGain(); w.gain.value = wet;
     node.connect(w); w.connect(reverb);
+  }
+  if(delayIn && delaySend > 0){
+    const d = ctx.createGain(); d.gain.value = delaySend;
+    node.connect(d); d.connect(delayIn);
   }
 }
 function vPad(t, ev){
@@ -668,7 +736,7 @@ function vPluck(t, ev){
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(ev.gain, t + 0.007);
   g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.16, ev.dur));
-  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.3);
+  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.3, ev.delay || 0);
   const o = ctx.createOscillator(); o.type = ev.type === 'square' ? 'sawtooth' : ev.type;
   o.frequency.value = ev.freq;
   const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = ev.freq;
@@ -724,7 +792,7 @@ function vMallet(t, ev){
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(ev.gain, t + 0.004);
   g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.2, ev.dur));
-  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.24);
+  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.24, ev.delay || 0);
   const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = ev.freq;
   const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = ev.freq * 4;
   const og = ctx.createGain(); og.gain.value = 0.8; o.connect(og); og.connect(f);
@@ -754,11 +822,121 @@ function vShaker(t, ev){
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(ev.gain, t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-  s.connect(f); f.connect(g); route(g, 0.18);
+  s.connect(f); f.connect(g); route(panOut(g, ev.pan), 0.18);
   s.start(t); s.stop(t + 0.085); active.push(s);
 }
+function vFunkGuitar(t, ev){
+  // 合成放克吉他/尤克里里：锯齿 + 方波经共振低通包络，叠加拨片噪声，短促颗粒感（像「小鱼拖地」的合成吉他）
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.Q.value = ev.muted ? 7 : 3.5;
+  const peak = Math.min(5200, ev.freq * (ev.muted ? 5.5 : 6.5));
+  f.frequency.setValueAtTime(peak, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(220, ev.freq * (ev.muted ? 0.9 : 1.3)), t + Math.max(0.06, ev.dur));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.09, ev.dur));
+  f.connect(g);
+  let out = g;
+  const ws = makeDrive(1.8);
+  if(ws){ g.connect(ws); out = ws; }
+  out = panOut(out, ev.pan);
+  route(out, ev.wet != null ? ev.wet : 0.16, ev.delay || 0);
+  const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = ev.freq; o1.detune.value = -4;
+  const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = ev.freq; o2.detune.value = 5;
+  const o3 = ctx.createOscillator(); o3.type = 'sine'; o3.frequency.value = ev.freq * 0.5;
+  const g1 = ctx.createGain(); g1.gain.value = 0.42;
+  const g2 = ctx.createGain(); g2.gain.value = 0.22;
+  const g3 = ctx.createGain(); g3.gain.value = 0.2;
+  o1.connect(g1); g1.connect(f); o2.connect(g2); g2.connect(f); o3.connect(g3); g3.connect(f);
+  const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
+  n.buffer = noiseBuf; nf.type = 'bandpass'; nf.frequency.value = Math.min(5000, ev.freq * 3); nf.Q.value = 1.6;
+  ng.gain.setValueAtTime(ev.gain * (ev.muted ? 0.5 : 0.32), t);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+  n.connect(nf); nf.connect(ng); ng.connect(f);
+  const end = t + Math.max(0.1, ev.dur) + 0.06;
+  [o1, o2, o3, n].forEach(x => { x.start(t); x.stop(end); active.push(x); });
+}
+function vSynthBass(t, ev){
+  // 合成放克贝斯：锯齿经共振低通包络 + 低八度正弦，过软失真，颗粒更足
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.Q.value = 5;
+  f.frequency.setValueAtTime(Math.min(2200, ev.freq * 8), t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(90, ev.freq * 1.5), t + Math.max(0.08, ev.dur));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain * 1.1, t + 0.008);
+  g.gain.setValueAtTime(ev.gain, t + ev.dur * 0.55);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ev.dur + 0.08);
+  f.connect(g);
+  let out = g;
+  const ws = makeDrive(1.5);
+  if(ws){ g.connect(ws); out = ws; }
+  route(out, ev.wet != null ? ev.wet : 0.05, ev.delay || 0);
+  const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = ev.freq;
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = ev.freq * 0.5;
+  const g1 = ctx.createGain(); g1.gain.value = 0.55;
+  const g2 = ctx.createGain(); g2.gain.value = 0.5;
+  o1.connect(g1); g1.connect(f); o2.connect(g2); g2.connect(f);
+  const end = t + ev.dur + 0.1;
+  [o1, o2].forEach(x => { x.start(t); x.stop(end); active.push(x); });
+}
+function vWhistle(t, ev){
+  // 口哨/哨笛：正弦主音 + 颤音 + 少量气声，走延迟回声，适合轻快旋律
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.frequency.value = Math.min(8000, ev.freq * 4);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.025);
+  g.gain.setValueAtTime(ev.gain * 0.9, t + Math.max(0.05, ev.dur * 0.7));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.12, ev.dur) + 0.1);
+  f.connect(g);
+  route(panOut(g, ev.pan), ev.wet != null ? ev.wet : 0.3, ev.delay != null ? ev.delay : 0.28);
+  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = ev.freq;
+  const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = ev.freq; o2.detune.value = 6;
+  const og = ctx.createGain(); og.gain.value = 0.85;
+  const og2 = ctx.createGain(); og2.gain.value = 0.12;
+  const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 5.2;
+  const lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(5, t + 0.16);
+  lfo.connect(lg); lg.connect(o.detune); lg.connect(o2.detune);
+  o.connect(og); og.connect(f); o2.connect(og2); og2.connect(f);
+  const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
+  n.buffer = noiseBuf; nf.type = 'bandpass'; nf.frequency.value = Math.min(6000, ev.freq * 1.5); nf.Q.value = 2;
+  ng.gain.setValueAtTime(ev.gain * 0.08, t);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.1, ev.dur));
+  n.connect(nf); nf.connect(ng); ng.connect(f);
+  const end = t + Math.max(0.14, ev.dur) + 0.15;
+  [o, o2, lfo, n].forEach(x => { x.start(t); x.stop(end); active.push(x); });
+}
+function vBlip(t, ev){
+  // 点缀音：短促上滑的合成水滴/气泡音，走延迟效果
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+  f.type = 'lowpass'; f.frequency.value = 4200;
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(ev.freq, t);
+  o.frequency.exponentialRampToValueAtTime(ev.freq * (ev.up ? 1.5 : 0.75), t + 0.07);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  o.connect(f); f.connect(g);
+  route(panOut(g, ev.pan), ev.wet != null ? ev.wet : 0.22, ev.delay != null ? ev.delay : 0.4);
+  o.start(t); o.stop(t + 0.16); active.push(o);
+}
+function vSweep(t, ev){
+  // 过门扫频：循环噪声过带通，频率从低到高，给段落切换加一点「咻」的合成感
+  const sec = ev.dur || 0.45;
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'bandpass'; f.Q.value = 1.4;
+  f.frequency.setValueAtTime(ev.from || 500, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(80, ev.to || 4200), t + sec);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain || 0.05, t + sec * 0.75);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+  s.connect(f); f.connect(g);
+  route(panOut(g, ev.pan), 0.3, 0.2);
+  s.start(t); s.stop(t + sec + 0.02); active.push(s);
+}
 function scheduleAll(fromT){
-  const map = { pad: vPad, pluck: vPluck, bass: vBass, kick: vKick, hat: vHat, mallet: vMallet, clap: vClap, shaker: vShaker };
+  const map = { pad: vPad, pluck: vPluck, bass: vBass, kick: vKick, hat: vHat, mallet: vMallet, clap: vClap, shaker: vShaker,
+    funk: vFunkGuitar, sbass: vSynthBass, whistle: vWhistle, blip: vBlip, sweep: vSweep };
   const withCounter = document.getElementById('counterOn').checked;
   active = [];
   plan.events.forEach(ev => {
@@ -774,6 +952,12 @@ function play(fromT){
   initAudio(); if(ctx.state === 'suspended') ctx.resume();
   stopAll(true);
   fromT = Math.max(0, Math.min(fromT || 0, plan.dur - 0.4));
+  // 延迟时间跟着当前速度走：左声道 3/4 拍、右声道 1.1 拍，回声落在律动里
+  if(delayL && delayR && plan.segs.length){
+    const b = 60 / plan.segs[0].bpm;
+    delayL.delayTime.value = Math.max(0.08, Math.min(1.2, b * 0.75));
+    delayR.delayTime.value = Math.max(0.1, Math.min(1.4, b * 1.1));
+  }
   startAt = ctx.currentTime + 0.09; offsetAt = fromT; playing = true;
   scheduleAll(fromT);
   document.getElementById('status').textContent = '播放中';
