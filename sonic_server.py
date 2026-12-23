@@ -42,7 +42,7 @@ NETEASE_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 GROW_SEEDS = ["治愈", "温暖", "燃", "热血", "孤独", "伤感", "宁静", "思念", "浪漫", "悬疑",
               "怀旧", "空灵", "压抑", "愤怒", "青春", "暗黑", "律动", "助眠", "庄严", "荒诞"]
 # 提示词版本：写进分析缓存 key，改过 SYSTEM / 成长种子后旧缓存自动失效，避免继续吐出带 brass 的旧描述词
-PROMPT_VER = "p7"
+PROMPT_VER = "p8"
 GRAMMAR = set("the a an and or of with in on at to for from by is are be as it its this that then into over "
               "very while without through across under".split())
 
@@ -60,13 +60,14 @@ SYSTEM = (
     "- primary：主导情绪，一个中文词，带 weight（0-1 权重，通常 0.6-0.9）和它自己的 v/a 坐标（0-100，与上面的 valence/arousal 一致）。\n"
     "- secondary：2-3 个与主导并存或相反的情绪词，各带 weight（0-1）和 v/a 坐标（0-100）。用来做音乐对位：例如主导亮、次级暗，就是「笑着哭」的张力。\n"
     "再写音乐：\n"
-    "- palette：该段配器模板，五选一：piano（钢琴独奏/轻伴奏）、guitar（木吉他/民谣）、strings（弦乐/管弦）、synth（律动电子/合成器）、folk（民乐：古筝/笛/琵琶/二胡）。判断依据是本段场景、意象、人物动作与题材气质，而不是只看情绪明暗；例如病房走廊→piano，老屋院子/乡间旅途→guitar，冷峻都市/球场/追逐→synth，武侠/古风/传统节庆→folk，葬礼/战争/宏大仪式才用 strings。\n"
-    "  · 题材硬约束：只要原文是武侠、古风、仙侠、江湖、古代宫廷、历史旧事、传统节庆、中式庭院年节这类中式传统题材，palette 必须选 folk，不要因为情绪孤寂或伤感就改选 piano、guitar；why 里要说明用古筝/笛/琵琶/二胡等哪件民乐器。\n"
-    "  · 只有现代都市、病房、办公室、校园等现代场景才用 piano / guitar / synth，不要给古风题材套钢琴。\n"
-    "- genre：该段风格，一个英文短词或短语（2-4 词），与 palette 一致且贴合原文气质；要写出有辨识度的曲风流派，不要只描述乐器，如 jazz lounge、lo-fi hip-hop、post-rock、synthwave、trip-hop、music box、chamber folk、folk ballad、bossa nova、guzheng ballad、chinese traditional；同一篇里相邻段落尽量换着用，不要从头到尾反复 solo piano ballad / minimalist piano。palette=folk 时 genre 要体现中式/民乐味道（如 chinese traditional、guzheng ballad、wuxia score）。\n"
+    "- palette：该段配器模板，六选一：piano（钢琴独奏/轻伴奏）、guitar（木吉他/民谣）、strings（弦乐/管弦）、synth（律动电子/合成器）、folk（民乐：古筝/笛/琵琶/二胡）、daily（轻快日常：尤克里里/木吉他扫弦、马林巴/卡林巴、口哨、拍手、跳跃贝斯，短促有弹性的生活律动）。判断依据是本段场景、意象、人物动作与题材气质，而不是只看情绪明暗；例如病房走廊→piano，老屋院子/乡间旅途→guitar，冷峻都市/球场/追逐→synth，武侠/古风/传统节庆→folk，葬礼/战争/宏大仪式才用 strings，日常轻松愉快/生活流/周末/咖啡/散步/做饭/摸鱼/萌宠/美食/校园日常/治愈系 vlog→daily。\n"
+    "  · 题材硬约束：只要原文是武侠、古风、仙侠、江湖、古代宫廷、历史旧事、传统节庆、中式庭院年节这类中式传统题材，palette 必须选 folk，不要因为情绪孤寂或伤感就改选 piano、guitar、daily；why 里要说明用古筝/笛/琵琶/二胡等哪件民乐器。\n"
+    "  · 只有现代都市、病房、办公室、校园等现代场景才用 piano / guitar / synth / daily，不要给古风题材套钢琴或轻快流行。\n"
+    "  · 日常轻松愉快硬约束：只要原文是轻松、愉快、俏皮、可爱的日常生活、周末、咖啡、散步、做饭、摸鱼、萌宠、美食、亲子、校园日常这类生活流，palette 必须选 daily，不要习惯性选 piano 或 guitar；music 必须写出 acoustic guitar / ukulele 扫弦律动、bouncy bass、handclaps 或 shaker，bpm 写 100-118，bright major / major pentatonic，节奏有弹性、带重复的记忆点。\n"
+    "- genre：该段风格，一个英文短词或短语（2-4 词），与 palette 一致且贴合原文气质；要写出有辨识度的曲风流派，不要只描述乐器，如 jazz lounge、lo-fi hip-hop、post-rock、synthwave、trip-hop、music box、chamber folk、folk ballad、bossa nova、guzheng ballad、chinese traditional、indie pop、acoustic funk、ukulele pop、happy vlog；同一篇里相邻段落尽量换着用，不要从头到尾反复 solo piano ballad / minimalist piano。palette=folk 时 genre 要体现中式/民乐味道（如 chinese traditional、guzheng ballad、wuxia score）；palette=daily 时 genre 要体现轻快生活感（如 indie pop、acoustic funk、ukulele pop、bossa nova、happy vlog）。\n"
     "- why：一句中文（15-30 字）说明为什么选这套配器与风格，要引用原文里的具体场景或意象。\n"
     "- music：该段英文配乐描述词，12-28 词，写清配器、bpm、调性/和声色彩、节奏密度、力度、情绪质感，可直接粘贴给音乐生成模型；不要人声、歌词、歌手名、歌名；要体现 primary 与 secondary 的对位（如 bright major melody over dark minor pad）；所用的主奏乐器必须与 palette 一致。\n"
-    "  · 配器要从本段的场景、意象、人物动作里长出来（例：病房走廊→sparse upright piano；老屋院子→fingerpicked acoustic guitar；球场→driving electronic pulse；雨夜街道→muted electric piano；江湖客栈/古代庭院→guzheng、pipa、erhu 或 bamboo flute），优先 1-2 件主奏乐器，最多 3 件；palette=folk 时 music 必须写出具体民乐器名和 pentatonic 五声音阶。\n"
+    "  · 配器要从本段的场景、意象、人物动作里长出来（例：病房走廊→sparse upright piano；老屋院子→fingerpicked acoustic guitar；球场→driving electronic pulse；雨夜街道→muted electric piano；江湖客栈/古代庭院→guzheng、pipa、erhu 或 bamboo flute；周末咖啡/日常摸鱼/轻快生活→funky acoustic guitar groove, ukulele strums, marimba melody, handclaps, shaker, bouncy bass, ~108 bpm, bright major），优先 1-2 件主奏乐器，最多 3 件；palette=folk 时 music 必须写出具体民乐器名和 pentatonic 五声音阶；palette=daily 时 music 必须包含 acoustic guitar 或 ukulele 的扫弦律动、bouncy bass、handclaps 或 shaker，以及 100-118 bpm 和 bright major。\n"
     "  · 除非原文本身就是战争、英雄史诗、大型庆典这类宏大场面，否则禁止使用 epic、cinematic、trailer、orchestral swell、brass、timpani、soaring strings、choir、grand 这类大片堆砌词；全篇也不要每段都套「钢琴+弦乐+鼓+高潮涌起」同一套模板。\n"
     "最后写整体：\n"
     "- arc：整篇情绪弧线，含 type（先抑后扬/先扬后抑/平缓/波浪）、turns（转折点段号数组）、climax（高潮段号）、ending（结尾情感余韵，一句中文）。\n"
@@ -190,7 +191,7 @@ def _cache_save():
 _cache_load()
 
 
-PALETTES = ("piano", "guitar", "strings", "synth", "folk")
+PALETTES = ("piano", "guitar", "strings", "synth", "folk", "daily")
 
 
 def _norm_palette(x):
@@ -198,7 +199,9 @@ def _norm_palette(x):
     alias = {"pianos": "piano", "guitars": "guitar", "string": "strings", "synths": "synth",
              "electronic": "synth", "electric": "synth", "orchestral": "strings", "弦乐": "strings",
              "钢琴": "piano", "吉他": "guitar", "电子": "synth", "律动电子": "synth",
-             "民乐": "folk", "古风": "folk", "guzheng": "folk", "traditional": "folk", "chinese": "folk"}
+             "民乐": "folk", "古风": "folk", "guzheng": "folk", "traditional": "folk", "chinese": "folk",
+             "轻快": "daily", "日常": "daily", "轻快日常": "daily", "轻快流行": "daily",
+             "pop": "daily", "ukulele": "daily", "funk": "daily", "groove": "daily", "acoustic": "daily"}
     s = alias.get(s, s)
     return s if s in PALETTES else ""
 

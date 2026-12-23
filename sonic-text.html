@@ -139,7 +139,7 @@
       </div>
       <div class="hint" id="hist" style="margin-top:9px;display:none"></div>
       <div class="hint" id="mode" style="margin-top:10px">正在检测本地服务…</div>
-      <div class="hint" style="margin-top:6px">音乐由情绪曲线实时合成：偏亮用大调五声，偏暗转小调五声；越激烈速度越快、音越密；并按描述词里的乐器与速度切换钢琴 / 吉他 / 弦乐 / 律动电子 / 民乐五套音色模板。</div>
+      <div class="hint" style="margin-top:6px">音乐由情绪曲线实时合成：偏亮用大调五声，偏暗转小调五声；越激烈速度越快、音越密；并按描述词里的乐器与速度切换钢琴 / 吉他 / 弦乐 / 律动电子 / 民乐 / 轻快日常六套音色模板。</div>
     </div>
     <div class="card">
       <canvas id="cv"></canvas>
@@ -294,12 +294,15 @@ function apiHeaders(extra){
 }
 /* ============ 1. 分词与情绪打分 ============ */
 const POS = {爱:2,喜欢:2,温暖:2,希望:2,阳光:2,快乐:2.5,幸福:2.5,美好:2,安宁:1.5,春风:1.5,感动:2,感谢:1.5,
-  勇敢:1.5,重逢:2,团圆:2,成功:2,胜利:2.5,自由:2,新生:2,晴朗:2,笑声:2,拥抱:2,明亮:2,甜:1.5,欢喜:2,微笑:1.5,花开:1.5,清晨:1.2,热:1};
+  勇敢:1.5,重逢:2,团圆:2,成功:2,胜利:2.5,自由:2,新生:2,晴朗:2,笑声:2,拥抱:2,明亮:2,甜:1.5,欢喜:2,微笑:1.5,花开:1.5,清晨:1.2,热:1,
+  轻松:1.8,愉快:2,开心:2,悠闲:1.8,惬意:1.8,自在:1.5,好玩:1.8,有趣:1.5,可爱:1.8,俏皮:1.5,清新:1.5,明媚:1.8,
+  周末:1.2,咖啡:1,午后:1.2,散步:1.2,微风:1.5,摸鱼:1.5,拖地:1.2,小鱼:1.2,猫:1,早餐:1.2};
 const NEG = {死:2.5,黑暗:2.5,冷:1.5,痛:2,悲伤:2.5,孤独:2.5,绝望:3,恨:2.5,恐惧:2.5,荒凉:2,失去:2,别离:1.5,
   寒:1.5,废墟:2.5,沉默:1,沉重:1.5,病:1.5,伤:1.5,泪:1.5,哭:2,坟:2.5,枯:1.5,尽头:1.5,灰:1.2,空荡:1.8,夜里:1,旧:1,远行:0.8};
 const HIGH = {愤怒:3,嘶吼:3,尖叫:3,狂奔:2.5,冲击:2.5,火焰:2,激烈:2.5,风暴:2.5,呐喊:2.5,爆:2.5,炸:2.5,
   撞:2,撕:2,吼:2.5,奔跑:2,战:2,冲:1.5,奔跑:2,炸裂:2.5,撕裂:2.5,奔跑:2};
 const CALM = {静:1.5,慢慢:1.5,缓缓:1.5,寂静:2,安睡:2,细语:1.5,呼吸:1,枕:1.5,轻:1,沉:1,垂:0.8};
+const LILT = {轻快:2,俏皮:2,欢快:2,调皮:1.5,轻巧:1.5,蹦:1.5,跳:1.2,哼:1.5,晃:1.2,摇:1.2,节奏:1.5,律动:1.5,拍:1,踩:1,小跑:1.2,叮当:1.2,咕嘟:1};
 
 function countLeaves(text, dict){
   let score = 0, i = 0;
@@ -319,6 +322,8 @@ function scoreSeg(s){
   a += (s.match(/[！!]/g) || []).length * 0.06;
   a -= (s.match(/[…]/g) || []).length * 0.05;
   a += (s.match(/[？?]/g) || []).length * 0.03;
+  const l = countLeaves(s, LILT);
+  a += (l / (l + 3)) * 0.24;
   return { v: Math.max(-1, Math.min(1, v * 1.7)), a: Math.max(0.06, Math.min(1, a)) };
 }
 function splitSegments(text){
@@ -365,19 +370,22 @@ function rnd(seed){
 function triad(scale, deg, base){
   return [deg, deg + 2, deg + 4].map(k => base + scale[k % 7] + 12 * Math.floor(k / 7));
 }
-const PAL_LABEL = { piano: '钢琴', guitar: '吉他', strings: '弦乐', synth: '律动电子', folk: '民乐' };
+const PAL_LABEL = { piano: '钢琴', guitar: '吉他', strings: '弦乐', synth: '律动电子', folk: '民乐', daily: '轻快日常' };
 // 从描述词 + 原文意象里认出该用哪套音色模板；没提乐器时用最中性的独奏钢琴，不再默认管弦大片
-function detectPalette(music, imagery){
+function detectPalette(music, imagery, text){
   const s = ((music || '') + ' ' + (imagery || '')).toLowerCase();
   const count = re => (s.match(re) || []).length;
+  const cn = text || '';
+  const dailyCn = Math.min(4, (cn.match(/轻松|轻快|愉快|开心|俏皮|可爱|悠闲|惬意|周末|午后|咖啡|散步|摸鱼|拖地|晾|早餐|小鱼|猫|汪|哼|蹦|阳光|微风|日常|生活|治愈/g) || []).length);
   const score = {
+    daily: count(/\b(funk\w*|groove|ukulele|marimba|kalimba|whistle|clap\w*|snap\w*|shaker|bouncy|playful|cute|cheerful|sunny|breezy|lighthearted|feel-?good|indie pop|acoustic pop|happy pop|vlog|daily|bossa)\b/g) + dailyCn,
     piano: count(/\b(piano|keys|keyboard|music box|celesta|accordion)\b/g),
-    guitar: count(/\b(guitar|acoustic|folk|fingerpick\w*|ukulele|mandolin|banjo|strum\w*)\b/g),
+    guitar: count(/\b(guitar|acoustic|folk|fingerpick\w*|mandolin|banjo|strum\w*)\b/g),
     strings: count(/\b(strings?|violin|cello|viola|orchestra\w*|brass|horn|harp|choir|cinematic|epic|timpani|soaring)\b/g),
-    synth: count(/\b(synth\w*|electronic|edm|lo-?fi|hip-?hop|trap|funk|disco|club|groove|bassline|arp\w*|drum machine|pulse)\b/g),
+    synth: count(/\b(synth\w*|electronic|edm|lo-?fi|hip-?hop|trap|disco|club|bassline|arp\w*|drum machine|pulse)\b/g),
     folk: count(/\b(guzheng|zither|erhu|pipa|dizi|xiao|guqin|yangqin|hulusi|bamboo flute|wooden flute|pentatonic|chinese)\b/g)
   };
-  const order = ['folk', 'piano', 'guitar', 'strings', 'synth'];
+  const order = ['daily', 'folk', 'piano', 'guitar', 'strings', 'synth'];
   let best = 'piano', bv = 0;
   order.forEach(k => { if(score[k] > bv){ bv = score[k]; best = k; } });
   return best;
@@ -385,23 +393,42 @@ function detectPalette(music, imagery){
 function buildPlan(moods){
   const plan = { segs: [], events: [], dur: 0 };
   let t = 0.12;
-  const bpmMul = { piano: 0.92, guitar: 0.95, strings: 1, synth: 1.03, folk: 0.9 };
+  const bpmMul = { piano: 0.92, guitar: 0.95, strings: 1, synth: 1.03, folk: 0.9, daily: 1 };
   moods.forEach((m, si) => {
     // 模型判断的配器模板优先；没有（本地词典模式 / 旧结果）才按关键词兜底识别
-    const pal = (m.palette && PAL_LABEL[m.palette]) ? m.palette : detectPalette(m.music, m.imagery);
-    const mellow = pal === 'piano' || pal === 'guitar' || pal === 'folk';
+    const pal = (m.palette && PAL_LABEL[m.palette]) ? m.palette : detectPalette(m.music, m.imagery, m.text);
+    const isDaily = pal === 'daily';
+    const mellow = pal === 'piano' || pal === 'guitar' || pal === 'folk' || isDaily;
     // 描述词里写明 bpm 就照它来（夹在 50–150），这样悬疑的慢速不会被 arousal 拉成追车；没写才按唤醒度估算
     const mBpm = /(\d{2,3})\s*bpm/i.exec(m.music || '');
     const bpm = mBpm ? Math.max(50, Math.min(150, Math.round(+mBpm[1])))
+      : isDaily ? Math.max(96, Math.min(120, Math.round(104 + m.a * 16)))
       : Math.max(50, Math.min(150, Math.round((50 + m.a * 100) * bpmMul[pal])));
     const beat = 60 / bpm;
-    const dark = m.v < -0.1;                                   // 情绪偏暗转小调
+    const dark = isDaily ? m.v < -0.4 : m.v < -0.1;            // 情绪偏暗转小调；轻快日常默认保持大调
     const scale7 = dark ? [0,2,3,5,7,8,10] : [0,2,4,5,7,9,11];
     const pent = dark ? [0,3,5,7,10] : [0,2,4,7,9];
     const root = dark ? 57 : 60;                               // A3 / C4
     const degs = m.v >= 0.35 ? [0,2] : m.v >= 0.12 ? [0,3] : m.v > -0.35 ? [0,4] : [4,3];
-    const segDur = beat * 8;
+    const segDur = beat * (isDaily ? 16 : 8);
     const rand = rnd(si * 977 + 13);
+    // 轻快日常：4 小节循环进行（I–V–vi–IV / I–vi–IV–V），先写好 1 小节主题再重复
+    const dailyDegs = m.v >= 0.28 ? [0, 4, 5, 3] : [0, 5, 3, 4];
+    let dailyMotif = null;
+    if(isDaily){
+      dailyMotif = [];
+      let mi = 2;
+      for(let k = 0; k < 8; k++){
+        const rest = (k === 3 || k === 7) ? rand() < 0.35 : rand() < 0.1;
+        if(rest){ dailyMotif.push(null); continue; }
+        if(k > 0 && dailyMotif[k - 1] != null){
+          const mv = rand() < 0.62 ? (rand() < 0.5 ? 1 : -1) : (rand() < 0.5 ? 2 : -2);
+          mi = Math.max(0, Math.min(4, mi + mv));
+        }
+        dailyMotif.push(mi);
+      }
+      if(dailyMotif.every(x => x == null)) dailyMotif[0] = 2;
+    }
     // 段落功能决定编曲：铺垫克制、推进加层、转折点题、高潮全开、余韵收束
     const fn = (m.function || '').trim();
     const isIntro = fn === '铺垫', isTurn = fn === '转折', isClimax = fn === '高潮', isOutro = fn === '余韵';
@@ -409,18 +436,31 @@ function buildPlan(moods){
     const counters = (m.secondary || []).filter(w => w.weight >= 0.25 &&
       ((m.v < -0.1 && w.v > 0.12) || (m.v > 0.12 && w.v < -0.1)));
     // 各模板的混响量：钢琴、吉他干一点更贴耳，弦乐保留空间感，电子更干
-    const wet = pal === 'piano' ? 0.26 : pal === 'guitar' ? 0.25 : pal === 'folk' ? 0.28 : pal === 'synth' ? 0.2 : 0.32;
+    const wet = pal === 'piano' ? 0.26 : pal === 'guitar' ? 0.25 : pal === 'folk' ? 0.28 : pal === 'synth' ? 0.2 : isDaily ? 0.22 : 0.32;
     plan.segs.push({ i: si, text: m.text, v: m.v, a: m.a, bpm, dark, palette: pal, t0: t, t1: t + segDur, music: m.music || '',
       genre: m.genre || '', why: m.why || '',
       primary: m.primary || null, secondary: m.secondary || [], surface: m.surface || '',
       subtext: m.subtext || '', function: m.function || '', imagery: m.imagery || '',
       hasCounter: counters.length > 0 });
-    for(let bar = 0; bar < 2; bar++){
+    for(let bar = 0; bar < (isDaily ? 4 : 2); bar++){
       const tb = t + bar * 4 * beat;
-      const deg = degs[bar];
-      const chord = triad(scale7, deg, root + 12);
+      const deg = isDaily ? dailyDegs[bar % 4] : degs[bar];
+      const chord = triad(scale7, deg, root + (isDaily ? 0 : 12));
       // 伴奏层：钢琴/吉他模板不用弦乐长音铺底，改成钢琴柱式和弦或吉他分解和弦
-      if(pal === 'piano'){
+      if(isDaily){
+        // 轻快日常：尤克里里/木吉他扫弦 + 闷音切分「恰恰」，短促有弹性
+        const cg = (0.026 + m.a * 0.02) * (isIntro ? 0.88 : isOutro ? 0.9 : isClimax ? 1.1 : 1);
+        const uke = chord.map(f => f + 12);
+        const strums = [[0, 1], [0.5, 0.5], [1.5, 0.55], [2, 1], [2.5, 0.5], [3.5, 0.55]];
+        strums.forEach(([pos, vel]) => {
+          uke.forEach((f, k) => plan.events.push({ t: tb + pos * beat + k * 0.01, kind: 'pluck', freq: mtof(f),
+            dur: pos % 1 === 0 ? 0.26 : 0.13, gain: cg * vel * 0.8, type: 'triangle', wet, mellow: true }));
+        });
+        [0.75, 1.75, 2.75, 3.25].forEach(pos => {
+          uke.slice(0, 2).forEach((f, k) => plan.events.push({ t: tb + pos * beat + k * 0.008, kind: 'pluck', freq: mtof(f),
+            dur: 0.085, gain: cg * 0.62, type: 'triangle', wet: 0.16, mellow: true }));
+        });
+      }else if(pal === 'piano'){
         const cg = (0.032 + m.a * 0.028) * (isIntro ? 0.9 : isOutro ? 0.92 : isClimax ? 1.15 : 1);
         chord.forEach((f, k) => plan.events.push({ t: tb + k * 0.014, kind: 'pluck', freq: mtof(f),
           dur: Math.min(4 * beat * 0.92, 2.4), gain: cg * 0.9, type: 'sine', wet, mellow: true }));
@@ -450,16 +490,34 @@ function buildPlan(moods){
         const cs = w.v > 0 ? [0,2,4,5,7,9,11] : [0,2,3,5,7,8,10];
         const cr = w.v > 0 ? 60 : 57;
         plan.events.push({ t: tb, kind: 'pad', freqs: triad(cs, deg, cr - 12), dur: 4 * beat,
-          gain: (0.02 + w.weight * 0.032) * ((isTurn || isClimax) ? 1.25 : 1) * (mellow ? 0.72 : 1),
-          cutoff: 340 + w.a * 700, type: 'sawtooth', opposite: true, wet: wet + 0.05 });
+          gain: (0.02 + w.weight * 0.032) * ((isTurn || isClimax) ? 1.25 : 1) * (isDaily ? 0.4 : mellow ? 0.72 : 1),
+          cutoff: isDaily ? 520 : 340 + w.a * 700, type: isDaily ? 'sine' : 'sawtooth', opposite: true, wet: wet + 0.05 });
       });
       // 低音：钢琴/吉他/民乐很轻，弦乐中等，电子加重
-      const bassGain = (pal === 'piano' ? 0.075 : pal === 'guitar' ? 0.095 : pal === 'folk' ? 0.08 : pal === 'synth' ? 0.17 : 0.14)
-        + m.a * (pal === 'synth' ? 0.1 : 0.06);
-      plan.events.push({ t: tb, kind: 'bass', freq: mtof(root - 12 + scale7[deg]),
-        dur: 4 * beat * 0.92, gain: bassGain * (isClimax ? 1.1 : 1), wet: wet * 0.3 });
+      const bassGain = (pal === 'piano' ? 0.075 : pal === 'guitar' ? 0.095 : pal === 'folk' ? 0.08 : pal === 'synth' ? 0.17 : isDaily ? 0.105 : 0.14)
+        + m.a * (pal === 'synth' ? 0.1 : isDaily ? 0.04 : 0.06);
+      if(isDaily){
+        // 轻快日常：根音-五度跳跃的短促贝斯，踩着反拍走
+        const rootBass = root - 12 + scale7[deg];
+        [[0, 0, 0.62], [1.5, 7, 0.34], [2.5, 0, 0.3], [3.5, 7, 0.28]].forEach(([pos, off, durB]) => {
+          plan.events.push({ t: tb + pos * beat, kind: 'bass', freq: mtof(rootBass + off),
+            dur: durB * beat, gain: bassGain * (isClimax ? 1.08 : 1), wet: wet * 0.3 });
+        });
+      }else{
+        plan.events.push({ t: tb, kind: 'bass', freq: mtof(root - 12 + scale7[deg]),
+          dur: 4 * beat * 0.92, gain: bassGain * (isClimax ? 1.1 : 1), wet: wet * 0.3 });
+      }
       // 鼓点：钢琴、吉他完全不进鼓；弦乐只在很激烈/高潮时轻进；电子常驻
-      if(pal === 'synth' || pal === 'strings'){
+      if(isDaily){
+        // 轻快日常：轻底鼓 + 二四拍拍手 + 沙锤八分音符，稳定又带劲
+        const dg = isIntro ? 0.72 : isOutro ? 0.8 : isClimax ? 1.08 : 1;
+        [[0, 1], [2, 0.85]].forEach(([pos, v]) => plan.events.push({ t: tb + pos * beat, kind: 'kick', gain: (0.2 + m.a * 0.06) * v * dg }));
+        if(m.a >= 0.28 || !isIntro){
+          [1, 3].forEach(pos => plan.events.push({ t: tb + pos * beat, kind: 'clap', gain: (0.1 + m.a * 0.05) * dg }));
+        }
+        for(let h = 0; h < 8; h++) plan.events.push({ t: tb + h * beat / 2, kind: 'shaker', gain: (h % 2 ? 0.02 : 0.034) * dg });
+        if(bar === 3 && !isOutro) plan.events.push({ t: tb + 3.5 * beat, kind: 'clap', gain: (0.05 + m.a * 0.03) * dg });
+      }else if(pal === 'synth' || pal === 'strings'){
         const kickTh = pal === 'synth' ? (isClimax ? 0.4 : 0.5) : (isClimax ? 0.62 : 0.76);
         if(m.a > kickTh){
           const hits = m.a > kickTh + 0.28 ? [0, 1, 2, 3] : [0, 2];
@@ -479,27 +537,45 @@ function buildPlan(moods){
         }
       }
       // 转折段：段首一记清亮高音，提示情绪拐点
-      if(isTurn && bar === 0) plan.events.push({ t: tb, kind: 'pluck', freq: mtof(root + 36 + pent[0]),
+      if(isTurn && bar === 0) plan.events.push({ t: tb, kind: isDaily ? 'mallet' : 'pluck', freq: mtof(root + 36 + pent[0]),
         dur: 1.1, gain: 0.062, type: 'sine', wet });
-      // 旋律：唤醒度 + 段落功能决定音符疏密
-      let step = m.a >= 0.72 ? 0.5 : m.a >= 0.45 ? 1 : 2;
-      if(isClimax && step > 0.5) step = 0.5;
-      if((isIntro || isOutro) && step < 1) step = 1;
-      let idx = 2, tb2 = tb;
-      for(let k = 0; k * step < 4; k++){
-        const tn = tb2 + k * step * beat;
-        const restP = (isIntro || isOutro) ? 0.42 : m.a < 0.3 ? 0.3 : 0.05;
-        if(rand() >= restP){
-          const move = rand() < 0.5 ? (dark ? -1 : 1) : (rand() < 0.5 ? 1 : -1);
-          idx = Math.max(0, Math.min(4, idx + move));
-          const oct = rand() < 0.18 ? 12 : 0;
-          plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 24 + pent[idx] + oct),
-            dur: Math.min(0.55, step * beat * 0.9), gain: (0.085 + m.a * 0.1) * (isClimax ? 1.1 : 1),
-            type: (pal === 'synth' && m.a > 0.7) ? 'square' : 'triangle', wet, mellow });
-          // 高潮段：主旋律高八度叠一层，厚度加倍（钢琴/吉他克制一点）
-          if(isClimax && m.a >= 0.6 && rand() < (mellow ? 0.32 : 0.5)){
-            plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 36 + pent[idx] + oct),
-              dur: Math.min(0.5, step * beat * 0.8), gain: 0.04 + m.a * 0.04, type: 'triangle', wet, mellow });
+      if(isDaily){
+        // 轻快日常：马林巴/卡林巴音色的 1 小节主题循环，每两小节做一点上扬变奏，形成好记的「钩子」
+        const mg = (0.07 + m.a * 0.055) * (isIntro ? 0.88 : isClimax ? 1.08 : 1);
+        for(let k = 0; k < 8; k++){
+          const p = dailyMotif[k];
+          if(p == null) continue;
+          const pi = (bar === 2 && k % 2 === 0) ? Math.min(4, p + 1) : p;
+          const oct = (bar === 3 && k >= 6) ? 12 : 0;
+          const tn = tb + k * beat / 2;
+          plan.events.push({ t: tn, kind: 'mallet', freq: mtof(root + 24 + pent[pi] + oct),
+            dur: Math.max(0.2, beat * 0.42), gain: mg, type: 'sine', wet: wet + 0.04 });
+          if(isClimax && (k === 0 || k === 4)){
+            plan.events.push({ t: tn, kind: 'mallet', freq: mtof(root + 36 + pent[pi]),
+              dur: Math.max(0.18, beat * 0.35), gain: mg * 0.5, type: 'sine', wet: wet + 0.04 });
+          }
+        }
+      }else{
+        // 旋律：唤醒度 + 段落功能决定音符疏密
+        let step = m.a >= 0.72 ? 0.5 : m.a >= 0.45 ? 1 : 2;
+        if(isClimax && step > 0.5) step = 0.5;
+        if((isIntro || isOutro) && step < 1) step = 1;
+        let idx = 2, tb2 = tb;
+        for(let k = 0; k * step < 4; k++){
+          const tn = tb2 + k * step * beat;
+          const restP = (isIntro || isOutro) ? 0.42 : m.a < 0.3 ? 0.3 : 0.05;
+          if(rand() >= restP){
+            const move = rand() < 0.5 ? (dark ? -1 : 1) : (rand() < 0.5 ? 1 : -1);
+            idx = Math.max(0, Math.min(4, idx + move));
+            const oct = rand() < 0.18 ? 12 : 0;
+            plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 24 + pent[idx] + oct),
+              dur: Math.min(0.55, step * beat * 0.9), gain: (0.085 + m.a * 0.1) * (isClimax ? 1.1 : 1),
+              type: (pal === 'synth' && m.a > 0.7) ? 'square' : 'triangle', wet, mellow });
+            // 高潮段：主旋律高八度叠一层，厚度加倍（钢琴/吉他克制一点）
+            if(isClimax && m.a >= 0.6 && rand() < (mellow ? 0.32 : 0.5)){
+              plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 36 + pent[idx] + oct),
+                dur: Math.min(0.5, step * beat * 0.8), gain: 0.04 + m.a * 0.04, type: 'triangle', wet, mellow });
+            }
           }
         }
       }
@@ -641,8 +717,48 @@ function vHat(t, ev){
   s.connect(f); f.connect(g); route(g, 0.25); s.start(t); s.stop(t + 0.07);
   active.push(s);
 }
+function vMallet(t, ev){
+  // 马林巴/卡林巴：正弦基音 + 快速衰减的四倍泛音，听到的是木头颗粒感
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.frequency.value = Math.min(7000, ev.freq * 5);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.2, ev.dur));
+  f.connect(g); route(g, ev.wet != null ? ev.wet : 0.24);
+  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = ev.freq;
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = ev.freq * 4;
+  const og = ctx.createGain(); og.gain.value = 0.8; o.connect(og); og.connect(f);
+  const og2 = ctx.createGain();
+  og2.gain.setValueAtTime(ev.gain * 0.5, t);
+  og2.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+  o2.connect(og2); og2.connect(f);
+  const end = t + Math.max(0.22, ev.dur) + 0.06;
+  [o, o2].forEach(x => { x.start(t); x.stop(end); active.push(x); });
+}
+function vClap(t, ev){
+  // 拍手：三段短噪声错开 12ms，最后一段稍长，像手掌合拢的尾巴
+  for(let i = 0; i < 3; i++){
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 1500 + i * 250; f.Q.value = 1.2;
+    const tt = t + i * 0.012;
+    g.gain.setValueAtTime(0.0001, tt);
+    g.gain.linearRampToValueAtTime(ev.gain * (i === 2 ? 1 : 0.55), tt + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, tt + (i === 2 ? 0.14 : 0.03));
+    s.connect(f); f.connect(g); route(g, 0.16);
+    s.start(tt); s.stop(tt + 0.16); active.push(s);
+  }
+}
+function vShaker(t, ev){
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 5200;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+  s.connect(f); f.connect(g); route(g, 0.18);
+  s.start(t); s.stop(t + 0.085); active.push(s);
+}
 function scheduleAll(fromT){
-  const map = { pad: vPad, pluck: vPluck, bass: vBass, kick: vKick, hat: vHat };
+  const map = { pad: vPad, pluck: vPluck, bass: vBass, kick: vKick, hat: vHat, mallet: vMallet, clap: vClap, shaker: vShaker };
   const withCounter = document.getElementById('counterOn').checked;
   active = [];
   plan.events.forEach(ev => {
