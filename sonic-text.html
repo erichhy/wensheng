@@ -139,7 +139,7 @@
       </div>
       <div class="hint" id="hist" style="margin-top:9px;display:none"></div>
       <div class="hint" id="mode" style="margin-top:10px">正在检测本地服务…</div>
-      <div class="hint" style="margin-top:6px">音乐由情绪曲线实时合成：偏亮用大调五声，偏暗转小调五声；越激烈速度越快、音越密；并按描述词里的乐器与速度切换钢琴 / 吉他 / 弦乐 / 律动电子 / 民乐 / 轻快日常六套音色模板；全程走混响 + 立体声延迟 + 软失真效果链，「轻快日常」还带合成放克吉他、合成贝斯、口哨与气泡音。</div>
+      <div class="hint" style="margin-top:6px">音乐由情绪曲线实时合成：偏亮用大调五声，偏暗转小调五声；越激烈速度越快、音越密；按描述词切换钢琴 / 吉他 / 弦乐 / 律动电子 / 民乐 / 轻快日常六套音色模板。每段 4 小节和声进行 + 两小节旋律动机重复收束；钢琴用加法合成、吉他与古筝用 Karplus-Strong 拨弦建模，走混响 + 立体声延迟 + 软失真 + 母带压缩与淡入淡出；「轻快日常」带合成放克吉他、合成贝斯、口哨与气泡音。实时合成是可听的预览，出版级成品请用 Suno 生成 mp3。</div>
     </div>
     <div class="card">
       <canvas id="cv"></canvas>
@@ -394,6 +394,22 @@ function buildPlan(moods){
   const plan = { segs: [], events: [], dur: 0 };
   let t = 0.12;
   const bpmMul = { piano: 0.92, guitar: 0.95, strings: 1, synth: 1.03, folk: 0.9, daily: 1 };
+  // 四小节和声进行（按明暗与段落功能选）：起—承—转—合，比两小节循环更有走向
+  const PROGS = {
+    bright:  [[0,4,5,3],[0,5,3,4],[0,3,4,0],[0,4,3,4]],
+    warm:    [[0,3,5,4],[0,5,3,4],[0,3,0,4],[0,5,4,3]],
+    neutral: [[0,3,4,3],[0,4,3,0],[0,5,3,4],[0,2,3,4]],
+    dark:    [[0,5,3,4],[0,3,5,4],[0,5,2,6],[0,3,4,0]],
+    deep:    [[0,5,3,4],[0,3,5,4],[0,5,2,5],[0,3,5,4]]
+  };
+  // 旋律节奏型（单位：八分音符，两小节 16 格）
+  const RHYTHM = {
+    sparse: [0,4,6,8,12],
+    medium: [0,2,4,6,8,10,12,14],
+    dance:  [0,1,2,4,5,6,8,9,10,12,13,14],
+    drive:  [0,1,2,3,4,6,7,8,9,10,11,12,14,15]
+  };
+  const sectionGain = fn => fn === '铺垫' ? 0.84 : fn === '推进' ? 0.93 : fn === '高潮' ? 1.12 : fn === '余韵' ? 0.86 : 1;
   moods.forEach((m, si) => {
     // 模型判断的配器模板优先；没有（本地词典模式 / 旧结果）才按关键词兜底识别
     const pal = (m.palette && PAL_LABEL[m.palette]) ? m.palette : detectPalette(m.music, m.imagery, m.text);
@@ -409,8 +425,7 @@ function buildPlan(moods){
     const scale7 = dark ? [0,2,3,5,7,8,10] : [0,2,4,5,7,9,11];
     const pent = dark ? [0,3,5,7,10] : [0,2,4,7,9];
     const root = dark ? 57 : 60;                               // A3 / C4
-    const degs = m.v >= 0.35 ? [0,2] : m.v >= 0.12 ? [0,3] : m.v > -0.35 ? [0,4] : [4,3];
-    const segDur = beat * (isDaily ? 16 : 8);
+    const segDur = beat * 16;                                 // 每段固定 4 小节，给旋律一个完整乐句
     const rand = rnd(si * 977 + 13);
     // 轻快日常：4 小节循环进行（I–V–vi–IV / I–vi–IV–V），先写好 1 小节主题再重复
     const dailyDegs = m.v >= 0.28 ? [0, 4, 5, 3] : [0, 5, 3, 4];
@@ -432,6 +447,18 @@ function buildPlan(moods){
     // 段落功能决定编曲：铺垫克制、推进加层、转折点题、高潮全开、余韵收束
     const fn = (m.function || '').trim();
     const isIntro = fn === '铺垫', isTurn = fn === '转折', isClimax = fn === '高潮', isOutro = fn === '余韵';
+    const secG = sectionGain(fn);
+    // 和声进行：先按明暗选一套，高潮与余韵再单独换一套更有张力的
+    let prog;
+    if(isDaily){
+      prog = dailyDegs;
+    }else{
+      const moodKey = m.v >= 0.35 ? 'bright' : m.v >= 0.12 ? 'warm' : m.v > -0.12 ? 'neutral' : m.v > -0.45 ? 'dark' : 'deep';
+      const list = PROGS[moodKey];
+      prog = list[si % list.length].slice();
+      if(isClimax) prog = dark ? [0,5,6,4] : [0,4,5,3];
+      if(isOutro) prog = dark ? [0,3,5,0] : [0,3,4,0];
+    }
     // 次级情绪里与本段明暗相反、权重够大的，用作对位声部（可开关对比）
     const counters = (m.secondary || []).filter(w => w.weight >= 0.25 &&
       ((m.v < -0.1 && w.v > 0.12) || (m.v > 0.12 && w.v < -0.1)));
@@ -442,14 +469,47 @@ function buildPlan(moods){
       primary: m.primary || null, secondary: m.secondary || [], surface: m.surface || '',
       subtext: m.subtext || '', function: m.function || '', imagery: m.imagery || '',
       hasCounter: counters.length > 0 });
-    for(let bar = 0; bar < (isDaily ? 4 : 2); bar++){
+    // 非日常模板的旋律：先写 2 小节动机，再在后 2 小节重复（小节 3 微变，小节 4 收束到主音/属音）
+    let melPlan = null, melKind = 'pluck', melKs = 'guitar', melBase = root + 12;
+    if(!isDaily){
+      melKind = pal === 'piano' ? 'piano' : (pal === 'guitar' || pal === 'folk') ? 'ks' : 'pluck';
+      melKs = pal === 'folk' ? 'guzheng' : 'guitar';
+      melBase = (pal === 'strings' || pal === 'synth') ? root + 24 : root + 12;
+      const rhythmKey = (isIntro || isOutro || m.a < 0.3) ? 'sparse' : m.a < 0.55 ? 'medium' : m.a < 0.75 ? 'dance' : 'drive';
+      const slots = RHYTHM[rhythmKey].filter((s, i) => i === 0 || s % 4 === 0 || rand() > (rhythmKey === 'sparse' ? 0.1 : 0.18));
+      const motif = [];
+      let idx = 2;
+      slots.forEach(slot => {
+        const strong = slot % 4 === 0;
+        if(strong){
+          // 强拍留在中心附近，优先级进，避免大跳
+          const opts = [idx, Math.max(0, idx - 1), Math.min(4, idx + 1), Math.max(0, idx - 2), Math.min(4, idx + 2)];
+          idx = opts[Math.floor(rand() * opts.length)];
+        }else{
+          const mv = rand() < 0.68 ? (rand() < 0.5 ? 1 : -1) : (rand() < 0.5 ? 2 : -2);
+          idx = Math.max(0, Math.min(4, idx + mv));
+        }
+        motif.push({ slot, idx });
+      });
+      if(!motif.length) motif.push({ slot: 0, idx: 2 });
+      const phrase = motif.slice();
+      motif.forEach((n, k) => {
+        if(k === 0) return;
+        const shift = rand() < 0.3 ? (rand() < 0.5 ? 1 : -1) : 0;
+        phrase.push({ slot: n.slot + 16, idx: Math.max(0, Math.min(4, n.idx + shift)) });
+      });
+      const lastNote = phrase[phrase.length - 1];
+      if(lastNote && lastNote.slot >= 24) lastNote.idx = rand() < 0.5 ? 0 : 2;   // 句尾落主音或属音
+      melPlan = { phrase };
+    }
+    for(let bar = 0; bar < 4; bar++){
       const tb = t + bar * 4 * beat;
-      const deg = isDaily ? dailyDegs[bar % 4] : degs[bar];
-      const chord = triad(scale7, deg, root + (isDaily ? 0 : 12));
-      // 伴奏层：钢琴/吉他模板不用弦乐长音铺底，改成钢琴柱式和弦或吉他分解和弦
+      const deg = prog[bar % prog.length];
+      const chord = triad(scale7, deg, root);
+      // 伴奏层：钢琴左手分解 + 右手柱式/分解；吉他指弹；民乐古筝分解；弦乐/电子长音铺底
       if(isDaily){
         // 轻快日常：尤克里里/木吉他扫弦 + 闷音切分「恰恰」，短促有弹性
-        const cg = (0.026 + m.a * 0.02) * (isIntro ? 0.88 : isOutro ? 0.9 : isClimax ? 1.1 : 1);
+        const cg = (0.026 + m.a * 0.02) * secG;
         const uke = chord.map(f => f + 12);
         const strums = [[0, 1], [0.5, 0.5], [1.5, 0.55], [2, 1], [2.5, 0.5], [3.5, 0.55]];
         strums.forEach(([pos, vel]) => {
@@ -462,27 +522,65 @@ function buildPlan(moods){
             dur: 0.085, gain: cg * 0.62, wet: 0.14, muted: true, pan: k ? 0.22 : -0.22 }));
         });
       }else if(pal === 'piano'){
-        const cg = (0.032 + m.a * 0.028) * (isIntro ? 0.9 : isOutro ? 0.92 : isClimax ? 1.15 : 1);
-        chord.forEach((f, k) => plan.events.push({ t: tb + k * 0.014, kind: 'pluck', freq: mtof(f),
-          dur: Math.min(4 * beat * 0.92, 2.4), gain: cg * 0.9, type: 'sine', wet, mellow: true }));
-      }else if(pal === 'guitar'){
-        const cg = (0.028 + m.a * 0.026) * (isIntro ? 0.92 : isOutro ? 0.95 : isClimax ? 1.12 : 1);
+        const cg = (0.03 + m.a * 0.024) * secG;
+        // 左手：低八度分解和弦，八分音符铺底，第一拍重音
+        const low = chord.map(f => f - 12);
         for(let k = 0; k < 8; k++){
-          const tone = chord[k % 3] + (k % 6 >= 3 ? 12 : 0);
-          plan.events.push({ t: tb + k * beat / 2, kind: 'pluck', freq: mtof(tone),
-            dur: Math.min(0.8, beat), gain: cg, type: 'triangle', wet, mellow: true });
+          if((isIntro || isOutro) && k % 2 === 1 && m.a < 0.5) continue;
+          const f = low[[0,1,2,1,0,1,2,1][k]];
+          plan.events.push({ t: tb + k * beat / 2 + (rand() - 0.5) * 0.012, kind: 'piano', freq: mtof(f),
+            dur: Math.min(2.2, beat * (k === 0 ? 2.4 : 1.2)), gain: cg * (k === 0 ? 1 : k % 2 ? 0.62 : 0.78) * (0.92 + rand() * 0.16),
+            wet: wet + 0.04, mellow: true, pan: -0.18, delay: 0.03 });
+        }
+        // 右手：安静段落分解和弦，推进/高潮柱式和弦（带轻微琶音滚奏）
+        if(isIntro || isOutro || m.a < 0.32){
+          const pat = [0,1,2,3,2,1,2,1];
+          for(let k = 0; k < 8; k++){
+            const f = chord[pat[k] % 3] + (pat[k] >= 3 ? 12 : 0);
+            plan.events.push({ t: tb + k * beat / 2 + (rand() - 0.5) * 0.012, kind: 'piano', freq: mtof(f),
+              dur: Math.min(1.4, beat * 1.4), gain: cg * (k === 0 ? 0.78 : 0.55) * (0.9 + rand() * 0.2),
+              wet: wet + 0.06, mellow: true, pan: 0.16 });
+          }
+        }else{
+          [[0, 1], [2, 0.72]].forEach(([pos, vel]) => {
+            chord.forEach((f, k) => plan.events.push({ t: tb + pos * beat + k * 0.016 + (rand() - 0.5) * 0.01, kind: 'piano', freq: mtof(f),
+              dur: Math.min(2.6, beat * 1.8), gain: cg * vel * 0.72 * (0.9 + rand() * 0.2), wet: wet + 0.05, mellow: true, pan: 0.12 }));
+          });
+        }
+      }else if(pal === 'guitar'){
+        const cg = (0.04 + m.a * 0.03) * secG;
+        const tones = [chord[0] - 12, chord[1] - 12, chord[2] - 12, chord[0], chord[1], chord[2], chord[0] + 12];
+        const pat = [0, 2, 3, 4, 5, 4, 3, 2];
+        for(let k = 0; k < 8; k++){
+          const f = tones[pat[k]];
+          plan.events.push({ t: tb + k * beat / 2 + (rand() - 0.5) * 0.014, kind: 'ks', ks: 'guitar', freq: mtof(f),
+            dur: Math.min(1.8, beat * (k % 4 === 0 ? 2.2 : 1.4)), gain: cg * (k % 4 === 0 ? 1 : 0.72) * (0.88 + rand() * 0.24),
+            wet: wet + 0.03, pan: k % 2 ? 0.14 : -0.1, delay: 0.04 });
+        }
+        // 高潮段：每小节头加一次扫弦
+        if(isClimax){
+          chord.forEach((f, k) => plan.events.push({ t: tb + k * 0.018, kind: 'ks', ks: 'guitar', freq: mtof(f),
+            dur: Math.min(1.6, beat * 2), gain: cg * 0.72, wet: wet + 0.05, pan: -0.12 + k * 0.1 }));
         }
       }else if(pal === 'folk'){
-        // 民乐模板：高八度的拨弦分解（近似古筝/琵琶的颗粒感），五声音阶本身就是五声，更贴古风
-        const cg = (0.03 + m.a * 0.026) * (isIntro ? 0.92 : isOutro ? 0.95 : isClimax ? 1.1 : 1);
+        // 民乐模板：古筝/琵琶式分解（Karplus-Strong 拨弦），段落开头加刮奏
+        const cg = (0.04 + m.a * 0.03) * secG;
+        const tones = [chord[0] + 12, chord[1] + 12, chord[2] + 12, chord[0] + 24];
+        const pat = [0, 1, 2, 3, 2, 1, 0, 2];
         for(let k = 0; k < 8; k++){
-          const tone = chord[k % 3] + (k % 6 >= 3 ? 12 : 0) + 12;
-          plan.events.push({ t: tb + k * beat / 2, kind: 'pluck', freq: mtof(tone),
-            dur: Math.min(0.7, beat), gain: cg, type: 'sine', wet, mellow: true });
+          const f = tones[pat[k]];
+          plan.events.push({ t: tb + k * beat / 2 + (rand() - 0.5) * 0.012, kind: 'ks', ks: 'guzheng', freq: mtof(f),
+            dur: Math.min(1.8, beat * 1.6), gain: cg * (k === 0 ? 1 : 0.68) * (0.88 + rand() * 0.24),
+            wet: wet + 0.06, pan: k % 2 ? 0.18 : -0.14, delay: 0.05 });
+        }
+        if(bar === 0 && (isTurn || isClimax || m.a > 0.55)){
+          for(let k = 0; k < 6; k++) plan.events.push({ t: tb + k * 0.045, kind: 'ks', ks: 'guzheng',
+            freq: mtof(root + 24 + pent[k % 5] + (k >= 5 ? 12 : 0)), dur: 0.9,
+            gain: cg * 0.42 * (0.6 + k * 0.08), wet: wet + 0.08, pan: -0.3 + k * 0.12 });
         }
       }else{
-        const padGain = (0.048 + m.a * 0.048) * (isIntro ? 0.88 : isOutro ? 0.95 : isClimax ? 1.1 : 1);
-        plan.events.push({ t: tb, kind: 'pad', freqs: chord, dur: 4 * beat,
+        const padGain = (0.05 + m.a * 0.048) * secG * (isIntro ? 0.88 : isOutro ? 0.92 : 1);
+        plan.events.push({ t: tb, kind: 'pad', freqs: chord.map(f => f + 12), dur: 4 * beat,
           gain: padGain, cutoff: 480 + m.a * 2100 + Math.max(0, m.v) * 500 + (isClimax ? 350 : 0),
           type: dark ? 'sawtooth' : 'triangle', wet });
       }
@@ -491,7 +589,7 @@ function buildPlan(moods){
         const cs = w.v > 0 ? [0,2,4,5,7,9,11] : [0,2,3,5,7,8,10];
         const cr = w.v > 0 ? 60 : 57;
         plan.events.push({ t: tb, kind: 'pad', freqs: triad(cs, deg, cr - 12), dur: 4 * beat,
-          gain: (0.02 + w.weight * 0.032) * ((isTurn || isClimax) ? 1.25 : 1) * (isDaily ? 0.4 : mellow ? 0.72 : 1),
+          gain: (0.02 + w.weight * 0.032) * secG * ((isTurn || isClimax) ? 1.25 : 1) * (isDaily ? 0.4 : mellow ? 0.72 : 1),
           cutoff: isDaily ? 520 : 340 + w.a * 700, type: isDaily ? 'sine' : 'sawtooth', opposite: true, wet: wet + 0.05 });
       });
       // 低音：钢琴/吉他/民乐很轻，弦乐中等，电子加重
@@ -502,16 +600,21 @@ function buildPlan(moods){
         const rootBass = root - 12 + scale7[deg];
         [[0, 0, 0.62], [1.5, 7, 0.34], [2.5, 0, 0.3], [3.5, 7, 0.28]].forEach(([pos, off, durB]) => {
           plan.events.push({ t: tb + pos * beat, kind: 'sbass', freq: mtof(rootBass + off),
-            dur: durB * beat, gain: bassGain * (isClimax ? 1.08 : 1), wet: wet * 0.2 });
+            dur: durB * beat, gain: bassGain * secG * (isClimax ? 1.08 : 1), wet: wet * 0.2 });
         });
       }else{
         plan.events.push({ t: tb, kind: 'bass', freq: mtof(root - 12 + scale7[deg]),
-          dur: 4 * beat * 0.92, gain: bassGain * (isClimax ? 1.1 : 1), wet: wet * 0.3 });
+          dur: 4 * beat * 0.92, gain: bassGain * secG * (isClimax ? 1.1 : 1), wet: wet * 0.3 });
+        // 奇数小节末尾轻点一下五度，低音有走动感，不再是整小节一根长音
+        if(!isIntro && !isOutro && bar % 2 === 1){
+          plan.events.push({ t: tb + 3 * beat, kind: 'bass', freq: mtof(root - 12 + scale7[(deg + 4) % 7]),
+            dur: beat * 0.8, gain: bassGain * secG * 0.55, wet: wet * 0.2 });
+        }
       }
       // 鼓点：钢琴、吉他完全不进鼓；弦乐只在很激烈/高潮时轻进；电子常驻
       if(isDaily){
         // 轻快日常：轻底鼓 + 二四拍拍手 + 沙锤八分音符，稳定又带劲
-        const dg = isIntro ? 0.72 : isOutro ? 0.8 : isClimax ? 1.08 : 1;
+        const dg = (isIntro ? 0.72 : isOutro ? 0.8 : isClimax ? 1.08 : 1) * secG;
         [[0, 1], [2, 0.85]].forEach(([pos, v]) => plan.events.push({ t: tb + pos * beat, kind: 'kick', gain: (0.2 + m.a * 0.06) * v * dg }));
         if(m.a >= 0.28 || !isIntro){
           [1, 3].forEach(pos => plan.events.push({ t: tb + pos * beat, kind: 'clap', gain: (0.1 + m.a * 0.05) * dg }));
@@ -522,27 +625,27 @@ function buildPlan(moods){
         const kickTh = pal === 'synth' ? (isClimax ? 0.4 : 0.5) : (isClimax ? 0.62 : 0.76);
         if(m.a > kickTh){
           const hits = m.a > kickTh + 0.28 ? [0, 1, 2, 3] : [0, 2];
-          hits.forEach(b => plan.events.push({ t: tb + b * beat, kind: 'kick', gain: (pal === 'synth' ? 0.26 : 0.18) + m.a * 0.18 }));
+          hits.forEach(b => plan.events.push({ t: tb + b * beat, kind: 'kick', gain: ((pal === 'synth' ? 0.26 : 0.18) + m.a * 0.18) * secG }));
         }
         const hatTh = pal === 'synth' ? (isClimax ? 0.5 : 0.62) : 0.9;
         if(m.a > hatTh){
-          for(let h = 0; h < 8; h++) plan.events.push({ t: tb + h * beat / 2, kind: 'hat', gain: pal === 'synth' ? (h % 2 ? 0.028 : 0.05) : 0.022 });
+          for(let h = 0; h < 8; h++) plan.events.push({ t: tb + h * beat / 2, kind: 'hat', gain: (pal === 'synth' ? (h % 2 ? 0.028 : 0.05) : 0.022) * secG });
         }
       }
       // 推进段：弦乐/电子加一层轻柔的分解和弦，让段落动起来（钢琴吉他已有伴奏型）
       if((pal === 'strings' || pal === 'synth') && fn === '推进' && m.a >= 0.3){
         for(let k = 0; k < 8; k++){
-          const tone = chord[k % 3] + (k % 6 >= 3 ? 12 : 0);
+          const tone = chord[k % 3] + (k % 6 >= 3 ? 12 : 0) + 12;
           plan.events.push({ t: tb + k * beat / 2, kind: 'pluck', freq: mtof(tone),
-            dur: 0.32, gain: 0.03 + m.a * 0.028, type: 'triangle', wet });
+            dur: 0.32, gain: (0.03 + m.a * 0.028) * secG, type: 'triangle', wet });
         }
       }
       // 转折段：段首一记清亮高音，提示情绪拐点
-      if(isTurn && bar === 0) plan.events.push({ t: tb, kind: isDaily ? 'mallet' : 'pluck', freq: mtof(root + 36 + pent[0]),
-        dur: 1.1, gain: 0.062, type: 'sine', wet });
+      if(isTurn && bar === 0) plan.events.push({ t: tb, kind: isDaily ? 'mallet' : 'piano', freq: mtof(root + 36 + pent[0]),
+        dur: 1.4, gain: 0.06 * secG, wet: wet + 0.08, mellow: true, pan: 0.05 });
       if(isDaily){
         // 轻快日常：马林巴/卡林巴音色的 1 小节主题循环，叠加口哨、气泡点缀和过门扫频
-        const mg = (0.07 + m.a * 0.055) * (isIntro ? 0.88 : isClimax ? 1.08 : 1);
+        const mg = (0.07 + m.a * 0.055) * secG * (isIntro ? 0.88 : isClimax ? 1.08 : 1);
         for(let k = 0; k < 8; k++){
           const p = dailyMotif[k];
           if(p == null) continue;
@@ -573,30 +676,31 @@ function buildPlan(moods){
           plan.events.push({ t: Math.max(0.02, tb - 0.28), kind: 'sweep', dur: 0.42, from: 600, to: 5200,
             gain: 0.045, pan: -0.2 });
         }
-      }else{
-        // 旋律：唤醒度 + 段落功能决定音符疏密
-        let step = m.a >= 0.72 ? 0.5 : m.a >= 0.45 ? 1 : 2;
-        if(isClimax && step > 0.5) step = 0.5;
-        if((isIntro || isOutro) && step < 1) step = 1;
-        let idx = 2, tb2 = tb;
-        for(let k = 0; k * step < 4; k++){
-          const tn = tb2 + k * step * beat;
-          const restP = (isIntro || isOutro) ? 0.42 : m.a < 0.3 ? 0.3 : 0.05;
-          if(rand() >= restP){
-            const move = rand() < 0.5 ? (dark ? -1 : 1) : (rand() < 0.5 ? 1 : -1);
-            idx = Math.max(0, Math.min(4, idx + move));
-            const oct = rand() < 0.18 ? 12 : 0;
-            plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 24 + pent[idx] + oct),
-              dur: Math.min(0.55, step * beat * 0.9), gain: (0.085 + m.a * 0.1) * (isClimax ? 1.1 : 1),
-              type: (pal === 'synth' && m.a > 0.7) ? 'square' : 'triangle', wet, mellow,
-              delay: (pal === 'synth' || pal === 'strings') ? 0.18 : 0.12 });
-            // 高潮段：主旋律高八度叠一层，厚度加倍（钢琴/吉他克制一点）
-            if(isClimax && m.a >= 0.6 && rand() < (mellow ? 0.32 : 0.5)){
-              plan.events.push({ t: tn, kind: 'pluck', freq: mtof(root + 36 + pent[idx] + oct),
-                dur: Math.min(0.5, step * beat * 0.8), gain: 0.04 + m.a * 0.04, type: 'triangle', wet, mellow });
-            }
+      }else if(melPlan){
+        // 旋律：用前面写好的两小节动机 + 重复句，带人性化力度与时值
+        const step = beat / 2;
+        const notes = melPlan.phrase;
+        notes.forEach((n, k) => {
+          if(n.slot < bar * 8 || n.slot >= bar * 8 + 8) return;
+          const next = notes[k + 1];
+          const gap = next ? Math.max(1, next.slot - n.slot) : 3;
+          const dur = Math.min(3 * beat, Math.max(0.16, gap * step * 0.92));
+          const tn = tb + (n.slot - bar * 8) * step + (rand() - 0.5) * 0.012;
+          const strong = n.slot % 4 === 0;
+          const oct = (!isIntro && !isOutro && rand() < 0.12) ? 12 : 0;
+          const mg = (0.07 + m.a * 0.085) * secG * (strong ? 1.12 : 0.86) * (isIntro ? 0.82 : isOutro ? 0.86 : 1) * (0.9 + rand() * 0.2);
+          const mf = melBase + pent[n.idx] + oct;
+          const ev = { t: tn, freq: mtof(mf), dur, gain: mg, wet: wet + 0.05, pan: 0.08, delay: (pal === 'synth' || pal === 'strings') ? 0.2 : 0.08 };
+          if(melKind === 'piano') plan.events.push({ ...ev, kind: 'piano', mellow: true });
+          else if(melKind === 'ks') plan.events.push({ ...ev, kind: 'ks', ks: melKs, gain: mg * 1.05 });
+          else plan.events.push({ ...ev, kind: 'pluck', type: (pal === 'synth' && m.a > 0.6) ? 'sawtooth' : 'triangle', mellow });
+          // 高潮段：高八度叠一层，厚度加倍（钢琴/吉他克制一点）
+          if(isClimax && m.a >= 0.55 && rand() < (mellow ? 0.32 : 0.48)){
+            plan.events.push({ t: tn + 0.008, freq: mtof(mf + 12), dur: Math.max(0.2, dur * 0.8), gain: mg * 0.45,
+              kind: melKind === 'piano' ? 'piano' : melKind === 'ks' ? 'ks' : 'pluck', ks: melKs, mellow, type: 'triangle',
+              wet, pan: -0.08, delay: 0.08 });
           }
-        }
+        });
       }
     }
     t += segDur;
@@ -633,32 +737,151 @@ function panOut(node, pan){
   return p;
 }
 
+/* ---- 离线预渲染音色：钢琴（加法合成 + 击弦噪声）与拨弦（Karplus-Strong 物理建模）----
+   每个音高只渲染一次并缓存成 AudioBuffer，播放时一个 BufferSource 即可，节点少、音色比单振荡器厚得多 */
+const SAMPLE_CACHE = { piano: new Map(), ks: new Map() };
+function renderPiano(freq){
+  const sr = ctx.sampleRate;
+  const dur = Math.min(1.8, Math.max(1.1, 1.9 - Math.log2(Math.max(55, freq) / 220) * 0.22));
+  const n = Math.floor(sr * dur);
+  const buf = ctx.createBuffer(1, n, sr);
+  const out = buf.getChannelData(0);
+  // [泛音比, 幅度, 衰减系数, 第二根弦失谐量]：低音区衰减更慢，高次泛音衰减更快
+  const parts = [
+    [1, 1.0, 1.0, 0.5],
+    [2, 0.44, 0.7, 0.32],
+    [3, 0.22, 0.5, 0],
+    [4, 0.13, 0.38, 0],
+    [5, 0.07, 0.28, 0],
+    [6, 0.04, 0.2, 0]
+  ];
+  const baseDecay = 2.4 + Math.min(2, freq / 500);
+  parts.forEach(([ratio, amp, dec, uni]) => {
+    const f = freq * ratio * (1 + 0.00035 * ratio * ratio);   // 弦的非谐性，泛音略微偏高
+    const w = 2 * Math.PI * f / sr, ws = Math.sin(w), wc = Math.cos(w);
+    const decay = Math.exp(-baseDecay * dec / sr);
+    let env = amp, s1 = 0, c1 = 1;
+    if(uni > 0){
+      const w2 = 2 * Math.PI * f * 1.0016 / sr, ws2 = Math.sin(w2), wc2 = Math.cos(w2);
+      let s2 = 0, c2 = 1;
+      for(let i = 0; i < n; i++){
+        out[i] += env * (s1 + s2 * uni);
+        const ns = s1 * wc + c1 * ws, nc = c1 * wc - s1 * ws; s1 = ns; c1 = nc;
+        const n2 = s2 * wc2 + c2 * ws2, c2n = c2 * wc2 - s2 * ws2; s2 = n2; c2 = c2n;
+        env *= decay;
+      }
+    }else{
+      for(let i = 0; i < n; i++){
+        out[i] += env * s1;
+        const ns = s1 * wc + c1 * ws, nc = c1 * wc - s1 * ws; s1 = ns; c1 = nc;
+        env *= decay;
+      }
+    }
+  });
+  // 击弦瞬间的短噪声 + 4ms 起音
+  const attack = Math.max(1, Math.floor(sr * 0.004));
+  const noiseLen = Math.min(n, Math.floor(sr * 0.05));
+  for(let i = 0; i < noiseLen; i++) out[i] += (Math.random() * 2 - 1) * 0.07 * Math.exp(-i / (sr * 0.006));
+  for(let i = 0; i < attack; i++) out[i] *= i / attack;
+  let peak = 0;
+  for(let i = 0; i < n; i++){ const a = Math.abs(out[i]); if(a > peak) peak = a; }
+  const g = peak > 0 ? 0.9 / peak : 1;
+  const tail = Math.min(n, Math.floor(sr * 0.12));
+  for(let i = 0; i < n; i++) out[i] *= g * (i > n - tail ? (n - i) / tail : 1);
+  return buf;
+}
+function renderKS(freq, kind){
+  const sr = ctx.sampleRate;
+  const guz = kind === 'guzheng';
+  const t60 = guz ? 2.8 : 1.9;
+  const dur = Math.min(2.0, Math.max(0.9, t60 * 0.7));
+  const n = Math.floor(sr * dur);
+  const buf = ctx.createBuffer(1, n, sr);
+  const out = buf.getChannelData(0);
+  const N = Math.max(2, Math.round(sr / freq));
+  const line = new Float32Array(N);
+  // 激励：噪声按亮度低通，古筝更亮更脆，吉他更柔
+  const k = guz ? 0.85 : 0.55;
+  let prev = 0;
+  for(let i = 0; i < N; i++){
+    const r = Math.random() * 2 - 1;
+    prev += (r - prev) * k;
+    line[i] = prev;
+  }
+  // 拨弦位置梳状滤波：让泛音分布更接近真实拨弦
+  const pick = Math.max(1, Math.floor(N * (guz ? 0.22 : 0.16)));
+  for(let i = N - 1; i >= pick; i--) line[i] -= line[i - pick] * 0.7;
+  const decay = Math.exp(Math.log(0.001) / (freq * t60));
+  let idx = 0;
+  for(let i = 0; i < n; i++){
+    const cur = line[idx], nxt = line[(idx + 1) % N];
+    out[i] = cur;
+    line[idx] = (cur + nxt) * 0.5 * decay;
+    idx = (idx + 1) % N;
+  }
+  let peak = 0;
+  for(let i = 0; i < n; i++){ const a = Math.abs(out[i]); if(a > peak) peak = a; }
+  const g = peak > 0 ? 0.85 / peak : 1;
+  const fadeIn = Math.max(1, Math.floor(sr * 0.002)), tail = Math.min(n, Math.floor(sr * 0.1));
+  for(let i = 0; i < n; i++) out[i] *= g * (i < fadeIn ? i / fadeIn : 1) * (i > n - tail ? (n - i) / tail : 1);
+  buf._rate = freq / (sr / N);   // 整数延迟线带来的音高偏差，用 playbackRate 补回来
+  return buf;
+}
+function getSample(kind, freq){
+  const cache = SAMPLE_CACHE[kind] || SAMPLE_CACHE.piano;
+  const key = Math.round(freq * 100) / 100;
+  let b = cache.get(key);
+  if(!b){
+    if(cache.size > 400) cache.clear();
+    b = kind === 'piano' ? renderPiano(freq) : renderKS(freq, kind);
+    cache.set(key, b);
+  }
+  return b;
+}
 function makeIR(sec, decay){
   const len = Math.floor(ctx.sampleRate * sec);
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  const pre = Math.floor(ctx.sampleRate * 0.016);   // 预延迟，让干声先到、混响随后
   for(let ch = 0; ch < 2; ch++){
     const d = buf.getChannelData(ch);
-    for(let i = 0; i < len; i++){
-      const x = i / len;
-      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, decay) * (1 - 0.25 * x);
+    let lp = 0;
+    for(let i = pre; i < len; i++){
+      const x = (i - pre) / (len - pre);
+      const noise = Math.random() * 2 - 1;
+      // 高频随时间衰减更快：越往后低通越强，尾音更暖不发刺
+      const k = 0.58 - 0.46 * x;
+      lp += (noise - lp) * k;
+      d[i] = lp * Math.pow(1 - x, decay) * (1 - 0.2 * x);
     }
+    // 早期反射：左右声道不同延迟的几拍离散回声，撑开立体声宽度
+    [[0.011, 0.4], [0.019, 0.28], [0.031, 0.2], [0.047, 0.14]].forEach(([dt, amp], k) => {
+      const idx = Math.floor(ctx.sampleRate * (dt + (ch ? 0.003 + k * 0.0012 : 0)));
+      if(idx < len) d[idx] += amp * (ch ? -1 : 1);
+    });
   }
   return buf;
 }
 function initAudio(){
   if(ctx) return ctx;
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = 0.82;
+  master = ctx.createGain(); master.gain.value = 0.8;
+  // 主总线：去低频浑浊 → 轻微提亮 → 压缩 → 软限幅，多层叠加时不发闷也不爆音
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 32;
+  const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 5600; shelf.gain.value = 1.6;
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -16; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.22;
+  comp.threshold.value = -18; comp.ratio.value = 3; comp.knee.value = 12; comp.attack.value = 0.008; comp.release.value = 0.24;
+  const makeup = ctx.createGain(); makeup.gain.value = 1.18;
   const out = ctx.createGain(); out.gain.value = 1;
-  master.connect(comp); comp.connect(out); out.connect(ctx.destination);
+  master.connect(hp); hp.connect(shelf); shelf.connect(comp); comp.connect(makeup);
+  const limiter = makeDrive(1.15);
+  if(limiter){ makeup.connect(limiter); limiter.connect(out); } else makeup.connect(out);
+  out.connect(ctx.destination);
   streamDest = ctx.createMediaStreamDestination(); out.connect(streamDest);
-  // 程序生成的混响脉冲响应（约 1.2 秒衰减），保留空间感但不再像大礼堂/预告片
+  // 程序生成的混响脉冲响应（约 2 秒，带预延迟、早期反射和高频阻尼），空间感更自然
   reverb = ctx.createConvolver();
-  reverb.buffer = makeIR(1.2, 2.4);
+  reverb.buffer = makeIR(2.0, 2.6);
   const revHp = ctx.createBiquadFilter(); revHp.type = 'highpass'; revHp.frequency.value = 180;
-  const revOut = ctx.createGain(); revOut.gain.value = 0.62;
+  const revOut = ctx.createGain(); revOut.gain.value = 0.55;
   reverb.connect(revHp); revHp.connect(revOut); revOut.connect(master);
   // 立体声延迟效果器：左右不同延迟 + 交叉反馈 + 低通阻尼，给合成器音色加回声和空间
   delayIn = ctx.createGain(); delayIn.gain.value = 1;
@@ -706,26 +929,69 @@ function vPad(t, ev){
   f.frequency.setValueAtTime(Math.max(180, ev.cutoff * 0.55), t);
   f.frequency.linearRampToValueAtTime(ev.cutoff, t + Math.min(0.9, ev.dur * 0.4));
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(ev.gain, t + 0.32);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.42);
   g.gain.setValueAtTime(ev.gain, t + ev.dur * 0.72);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + ev.dur + 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ev.dur + 0.85);
   f.connect(g); route(g, ev.wet != null ? ev.wet : 0.45);
+  const n = ev.freqs.length;
   ev.freqs.forEach((m, i) => {
-    // 每个音用两只微失谐振荡器叠出合唱感，根音再加一只低八度暖底
-    [-7, 7].forEach(dt => {
+    // 每个音三只微失谐振荡器叠出合唱感，并按声部左右展开；根音再加一只低八度暖底
+    const voice = ctx.createGain(); voice.gain.value = 0.52 / Math.sqrt(n);
+    let head = voice;
+    if(ctx.createStereoPanner && n > 1){
+      const p = ctx.createStereoPanner();
+      p.pan.value = (i / (n - 1) - 0.5) * 0.9;
+      voice.connect(p); head = p;
+    }
+    head.connect(f);
+    [-8, 0, 8].forEach(dt => {
       const o = ctx.createOscillator(); o.type = ev.type; o.frequency.value = mtof(m);
       o.detune.value = dt + (i - 1) * 4;
-      const og = ctx.createGain(); og.gain.value = 0.17;
-      o.connect(og); og.connect(f); o.start(t); o.stop(t + ev.dur + 0.75);
+      const og = ctx.createGain(); og.gain.value = 0.34;
+      o.connect(og); og.connect(voice); o.start(t); o.stop(t + ev.dur + 0.9);
       active.push(o);
     });
     if(i === 0){
       const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = mtof(m - 12);
-      const og = ctx.createGain(); og.gain.value = 0.16;
-      o.connect(og); og.connect(f); o.start(t); o.stop(t + ev.dur + 0.75);
+      const og = ctx.createGain(); og.gain.value = 0.3;
+      o.connect(og); og.connect(voice); o.start(t); o.stop(t + ev.dur + 0.9);
       active.push(o);
     }
   });
+}
+function vPiano(t, ev){
+  // 预渲染钢琴采样：加法合成 + 双弦拍频 + 击弦噪声，按音高自动左右摆位
+  const smp = getSample('piano', ev.freq);
+  const s = ctx.createBufferSource(); s.buffer = smp;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4;
+  f.frequency.value = Math.max(900, Math.min(9000, ev.freq * (ev.mellow ? 3.2 : 5) + ev.gain * 9000));
+  const g = ctx.createGain();
+  const dur = Math.max(0.22, ev.dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, ev.gain * 0.32), t + Math.min(0.8, dur * 0.55));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.3);
+  s.connect(f); f.connect(g);
+  const p = ev.pan != null ? ev.pan : Math.max(-0.3, Math.min(0.3, (ev.freq - 330) / 1400));
+  route(panOut(g, p), ev.wet != null ? ev.wet : 0.3, ev.delay || 0);
+  s.start(t); s.stop(t + dur + 0.36); active.push(s);
+}
+function vKS(t, ev){
+  // 预渲染 Karplus-Strong 拨弦采样：吉他/古筝共用，靠激励亮度和衰减时间区分
+  const kind = ev.ks || 'guitar';
+  const smp = getSample(kind, ev.freq);
+  const s = ctx.createBufferSource(); s.buffer = smp;
+  if(smp._rate && Math.abs(smp._rate - 1) > 0.0005) s.playbackRate.value = smp._rate;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5;
+  f.frequency.value = Math.min(9000, ev.freq * (kind === 'guzheng' ? 4.6 : 3.2));
+  const g = ctx.createGain();
+  const dur = Math.max(0.18, ev.dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(ev.gain, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.45);
+  s.connect(f); f.connect(g);
+  route(panOut(g, ev.pan != null ? ev.pan : 0), ev.wet != null ? ev.wet : 0.24, ev.delay || 0);
+  s.start(t); s.stop(t + dur + 0.5); active.push(s);
 }
 function vPluck(t, ev){
   const f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -935,7 +1201,7 @@ function vSweep(t, ev){
   s.start(t); s.stop(t + sec + 0.02); active.push(s);
 }
 function scheduleAll(fromT){
-  const map = { pad: vPad, pluck: vPluck, bass: vBass, kick: vKick, hat: vHat, mallet: vMallet, clap: vClap, shaker: vShaker,
+  const map = { pad: vPad, pluck: vPluck, piano: vPiano, ks: vKS, bass: vBass, kick: vKick, hat: vHat, mallet: vMallet, clap: vClap, shaker: vShaker,
     funk: vFunkGuitar, sbass: vSynthBass, whistle: vWhistle, blip: vBlip, sweep: vSweep };
   const withCounter = document.getElementById('counterOn').checked;
   active = [];
@@ -947,9 +1213,23 @@ function scheduleAll(fromT){
     map[ev.kind](Math.max(t, ctx.currentTime), ev);
   });
 }
+function prewarmPlan(p){
+  // 先把本曲要用到的钢琴/拨弦采样全部渲染好，避免播放开头一次性渲染造成音符挤在一起
+  if(!ctx || !p) return;
+  const seen = new Set();
+  p.events.forEach(ev => {
+    if(ev.kind !== 'piano' && ev.kind !== 'ks') return;
+    const kind = ev.kind === 'piano' ? 'piano' : (ev.ks || 'guitar');
+    const key = kind + ':' + Math.round(ev.freq * 100) / 100;
+    if(seen.has(key)) return;
+    seen.add(key);
+    getSample(kind, ev.freq);
+  });
+}
 function play(fromT){
   if(!plan) return;
   initAudio(); if(ctx.state === 'suspended') ctx.resume();
+  prewarmPlan(plan);
   stopAll(true);
   fromT = Math.max(0, Math.min(fromT || 0, plan.dur - 0.4));
   // 延迟时间跟着当前速度走：左声道 3/4 拍、右声道 1.1 拍，回声落在律动里
@@ -959,6 +1239,16 @@ function play(fromT){
     delayR.delayTime.value = Math.max(0.1, Math.min(1.4, b * 1.1));
   }
   startAt = ctx.currentTime + 0.09; offsetAt = fromT; playing = true;
+  // 母带淡入 / 结尾淡出，避免突然起音和硬切
+  if(master){
+    const now = ctx.currentTime, endT = startAt + Math.max(0.2, plan.dur - fromT);
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(0.8, now + 0.45);
+    const fadeAt = Math.max(now + 0.6, endT - 2.2);
+    master.gain.setValueAtTime(0.8, fadeAt);
+    master.gain.linearRampToValueAtTime(0.0001, endT);
+  }
   scheduleAll(fromT);
   document.getElementById('status').textContent = '播放中';
   document.getElementById('stop').disabled = false;
@@ -969,6 +1259,11 @@ function stopAll(silent){
   playing = false; cancelAnimationFrame(raf);
   active.forEach(n => { try{ n.stop(); }catch(e){} });
   active = [];
+  if(master && ctx){
+    const now = ctx.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(0.8, now);
+  }
   if(!silent){
     curT = 0;
     document.getElementById('status').textContent = '已停止';
@@ -1772,9 +2067,15 @@ function refreshHealth(){
       SUNO_READY = !!j.hasSuno;
       document.getElementById('ai').disabled = false;
       document.getElementById('growBtn').disabled = false;
-      mode.textContent = '已连接 ' + j.model + '（' + (cfg.llmKey ? '使用你填入的 Key' : '使用本机已配置 Key') +
+      const src = cfg.llmKey ? '使用你填入的 Key'
+        : (j.visitorMode
+          ? '站点提供的免 Key 体验额度，每人每天 ' + (j.aiPerDay || 8) + ' 次' +
+            (j.aiLeftToday == null ? '' : '，今天还剩 ' + j.aiLeftToday + ' 次')
+          : '使用本机已配置 Key');
+      mode.textContent = '已连接 ' + j.model + '（' + src +
         '）：AI 会读懂反讽、克制和通感，情绪曲线比词典准得多。' +
-        (SUNO_READY ? 'Suno 成品生成已就绪（' + (j.sunoModel || '') + '）。' : '');
+        (SUNO_READY ? 'Suno 成品生成已就绪（' + (j.sunoModel || '') + '）。' : '') +
+        (j.visitorMode && !cfg.llmKey ? '成品 mp3 需在右上角填入自己的 Suno Key。' : '');
       if(document.body.classList.contains('demo-mode')){
         mode.textContent = '已就绪：AI 深度分析 · 浏览器实时合成配乐' +
           (SUNO_READY ? ' · Suno 成品生成（' + (j.sunoModel || 'suno') + '）' : '');
