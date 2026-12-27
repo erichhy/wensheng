@@ -2489,7 +2489,7 @@ function refreshHealth(){
       document.getElementById('growBtn').disabled = false;
       const src = cfg.llmKey ? '使用你填入的 Key'
         : (j.visitorMode
-          ? '站点提供的免 Key 体验额度，每人每天 ' + (j.aiPerDay || 8) + ' 次' +
+          ? '站点提供的免 Key 体验额度，每人每天 ' + (j.aiPerDay || 5) + ' 次' +
             (j.aiLeftToday == null ? '' : '，今天还剩 ' + j.aiLeftToday + ' 次')
           : '使用本机已配置 Key');
       mode.textContent = '已连接 ' + j.model + '（' + src +

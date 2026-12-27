@@ -46,9 +46,9 @@ function makeCtx(headers) {
 }
 
 /* ---------------- 公网免 Key 体验配额 ----------------
-   站点自带的大模型 Key 只用于「少量体验」：同一 IP 每天 8 次、全天 400 次。
+   站点自带的大模型 Key 只用于「少量体验」：同一 IP 每天 5 次、全天 200 次。
    计数在内存里，多实例/重启会各自重置，只用于挡住脚本刷额度，不是精确计费。 */
-const QUOTA = { aiPerIp: 8, aiTotal: 400 };
+const QUOTA = { aiPerIp: 5, aiTotal: 200 };
 let quota = { day: '', aiByIp: new Map(), aiTotal: 0 };
 function todayStr() {
   const d = new Date(Date.now() + 8 * 3600 * 1000); // 按北京时间切日
