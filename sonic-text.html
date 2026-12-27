@@ -1967,7 +1967,7 @@ document.getElementById('askBtn').onclick = async () => {
     if(ASK_HISTORY.length > 6) ASK_HISTORY.shift();
     renderAsk(false);
   }catch(e){ renderAsk(false, e.message); }
-  finally{ askBusy = false; btn.disabled = false; btn.textContent = '追问'; }
+  finally{ askBusy = false; btn.disabled = false; btn.textContent = '追问'; refreshHealth(); }
 };
 document.getElementById('askInput').addEventListener('keydown', e => {
   if(e.key === 'Enter' && !e.isComposing && !e.shiftKey){ e.preventDefault(); document.getElementById('askBtn').click(); }
@@ -2184,6 +2184,7 @@ async function buildAI(){
     setGenBusy(false);
     ai.textContent = '生成配乐';
     syncOutSuno();
+    refreshHealth();
   }
 }
 document.getElementById('make').onclick = () => { if(GEN_BUSY) return; unlockAudio(); doLocalGen(); };
